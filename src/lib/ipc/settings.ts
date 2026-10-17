@@ -19,7 +19,7 @@ export const commands = {
 	getDefaultSettings: () => __TAURI_INVOKE<({ ok: true; value: Settings_Serialize }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:settings|get_default_settings"),
 	/**  Auto-detect League of Legends installation path. */
 	autoDetectLeaguePath: () => __TAURI_INVOKE<({ ok: true; value: string | null }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:settings|auto_detect_league_path"),
-	/**  Validate a League installation path. */
+	/**  Validates a League install root, macOS app bundle or game directory. */
 	validateLeaguePath: (path: string) => __TAURI_INVOKE<({ ok: true; value: boolean }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:settings|validate_league_path", { path }),
 	/**  Check if initial setup is required (league path not configured). */
 	checkSetupRequired: () => __TAURI_INVOKE<({ ok: true; value: boolean }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:settings|check_setup_required"),

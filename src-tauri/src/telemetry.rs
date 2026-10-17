@@ -12,10 +12,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use chrono::Utc;
+#[cfg(any(not(target_os = "macos"), test))]
 use ltk_manager_runtime::diagnostics::elevation::ElevationFacts;
 use ltk_manager_runtime::diagnostics::telemetry::{
-    delivery_sync_failed, patcher_refused, PATCHER_DELIVERY_SYNC_FAILED, PATCHER_REFUSED,
+    delivery_sync_failed, PATCHER_DELIVERY_SYNC_FAILED,
 };
+#[cfg(any(not(target_os = "macos"), test))]
+use ltk_manager_runtime::diagnostics::telemetry::{patcher_refused, PATCHER_REFUSED};
+#[cfg(any(not(target_os = "macos"), test))]
 use ltk_manager_runtime::patcher::error::PatcherError;
 use ltk_telemetry::sink::{ApiKey, PostHogSink};
 use ltk_telemetry::{Config, Secret, Telemetry};
@@ -365,6 +369,7 @@ impl TelemetryState {
     ///
     /// One refusal reports once a window, so a reader who presses Start again and
     /// again counts once.
+    #[cfg(any(not(target_os = "macos"), test))]
     pub fn report_patcher_refused(&self, refusal: &PatcherError, facts: &ElevationFacts) {
         let properties = patcher_refused(env!("CARGO_PKG_VERSION"), refusal, facts);
         let reason = properties

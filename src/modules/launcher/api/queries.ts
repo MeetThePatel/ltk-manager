@@ -10,6 +10,14 @@ const POLL_INTERVAL_MS = 30_000;
 
 /** What the Riot Client answers about launching and about the session it is running. */
 export const launcherQueries = {
+  gameRunning: () =>
+    queryOptions<boolean, AppError>({
+      queryKey: launcherKeys.gameRunning(),
+      queryFn: queryFn(api.getGameRunning),
+      refetchInterval: 1000,
+      refetchOnWindowFocus: true,
+    }),
+
   /* Asked once, because a session in progress announced itself before this webview
      existed. Everything after that arrives as an event. */
   session: () =>

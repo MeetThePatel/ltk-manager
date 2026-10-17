@@ -32,6 +32,7 @@ src-tauri/gen/schemas/
 # Rust build artifacts
 debug/
 target/
+src-tauri/binaries/
 **/*.rs.bk
 *.pdb
 

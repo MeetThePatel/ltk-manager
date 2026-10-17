@@ -3,7 +3,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { Spinner } from "@/components";
-import { useOverscrollSpring, useReducedMotion, useZoomHotkeys } from "@/hooks";
+import { useOverscrollSpring, usePlatformSupport, useReducedMotion, useZoomHotkeys } from "@/hooks";
+import { errorSummary } from "@/i18n";
 import {
   loadMonoFace,
   loadSansFace,
@@ -12,7 +13,7 @@ import {
   sansWeights,
   WEIGHT_TIERS,
 } from "@/lib/fonts";
-import type { OpenOn } from "@/lib/tauri";
+import { api, isErr, type OpenOn } from "@/lib/tauri";
 import {
   InstallListDialogLazy,
   ProtocolInstallDialogLazy,
@@ -54,7 +55,12 @@ import {
 } from "@/modules/shell";
 import { GetHelpDialog } from "@/modules/support";
 import { UpdateNotificationLazy, useUpdateCheck } from "@/modules/updater";
-import { useDisplayStore, useSearchObjects, useUpdaterFoundAtLaunch } from "@/stores";
+import {
+  useDisplayStore,
+  usePatcherAuthStore,
+  useSearchObjects,
+  useUpdaterFoundAtLaunch,
+} from "@/stores";
 
 /* Workshop is the largest module and the root mounts one lifecycle of it, so
    the import is dynamic and the bin editor stays off the boot path. */
@@ -96,6 +102,29 @@ function RootLayout() {
   const scrollMode = useDisplayStore((s) => s.scrollMode);
   const scrollbarSize = useDisplayStore((s) => s.scrollbarSize);
   const isReducedMotion = useReducedMotion();
+
+  const { data: platform } = usePlatformSupport();
+  const isMacOS = platform?.os === "macos";
+  const setPatcherAuthRequesting = usePatcherAuthStore((s) => s.setRequesting);
+  const setPatcherAuthenticated = usePatcherAuthStore((s) => s.setAuthenticated);
+  const setPatcherAuthDenied = usePatcherAuthStore((s) => s.setDenied);
+
+  useEffect(() => {
+    if (isMacOS) {
+      const timer = setTimeout(() => {
+        setPatcherAuthRequesting();
+        api.preElevatePatcher().then((result) => {
+          if (isErr(result)) {
+            console.error("Failed to pre-elevate patcher:", errorSummary(result.error));
+            setPatcherAuthDenied();
+          } else {
+            setPatcherAuthenticated();
+          }
+        });
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isMacOS, setPatcherAuthRequesting, setPatcherAuthenticated, setPatcherAuthDenied]);
 
   useDevLogStream();
   useDeepLinkListener();

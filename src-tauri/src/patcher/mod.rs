@@ -11,6 +11,8 @@
 //! recoverable from history if the native reimplementation ever wants it.
 
 pub mod delivery;
+#[cfg(target_os = "macos")]
+pub mod macos;
 pub mod thread;
 
 pub use delivery::PatcherDeliveryState;

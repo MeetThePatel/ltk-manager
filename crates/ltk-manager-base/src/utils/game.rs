@@ -5,36 +5,48 @@ use crate::error::{AppError, AppResult};
 use fs_err as fs;
 use std::path::{Path, PathBuf};
 
-/// A League game directory — the one containing `DATA`.
-///
-/// Resolving is what distinguishes an install root from the `Game` subdirectory,
-/// so holding one of these means that question is already settled and the
-/// readers below can just join onto it.
+/// A resolved League game directory that contains `DATA`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GameDir(PathBuf);
 
 impl GameDir {
-    /// Resolve the game directory from the configured League path.
-    ///
-    /// Users may configure either the install root (`…/League of Legends`) or the
-    /// `Game` subdirectory directly; both are accepted.
+    /// Resolves the game directory from the configured League path.
+    /// Fails if the path is missing or does not contain a game directory.
     pub fn resolve(config: &Config) -> AppResult<Self> {
-        let league_root = config.league_path.clone().ok_or_else(|| {
+        let league_path = config.league_path.as_deref().ok_or_else(|| {
             AppError::ValidationFailed("League path is not configured".to_string())
         })?;
 
-        let game_dir = league_root.join("Game");
-        if game_dir.exists() {
-            return Ok(Self(game_dir));
+        Self::resolve_path(league_path)
+    }
+
+    /// Resolves an install root, a macOS app bundle or a `Game` directory.
+    /// Fails if the path does not contain a game directory.
+    pub fn resolve_path(league_path: &Path) -> AppResult<Self> {
+        for game_dir in [
+            league_path.join("Game"),
+            league_path.join("Contents").join("LoL").join("Game"),
+        ] {
+            if game_dir.is_dir() {
+                return Ok(Self(game_dir));
+            }
         }
-        if league_root.join("DATA").exists() {
-            return Ok(Self(league_root));
+
+        if league_path.join("DATA").is_dir() {
+            return Ok(Self(league_path.to_path_buf()));
         }
 
         Err(AppError::ValidationFailed(format!(
-            "League path does not look like an install root or a Game directory: {}",
-            league_root.display()
+            "League path does not contain a Game directory or DATA directory: {}",
+            league_path.display()
         )))
+    }
+
+    /// Returns whether the directory contains a Windows executable or a macOS game bundle.
+    pub fn has_executable(&self) -> bool {
+        self.0.join("League of Legends.exe").is_file()
+            || self.0.join("LeagueofLegends.app").is_dir()
+            || self.0.join("League of Legends.app").is_dir()
     }
 
     /// Treat an already-resolved path as a game directory.
@@ -245,130 +257,4 @@ pub fn archive_stem(name: &str) -> &str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use assert_matches::assert_matches;
-
-    #[test]
-    fn resolve_game_dir_no_league_path() {
-        let config = Config::default();
-        assert_matches!(
-            GameDir::resolve(&config),
-            Err(AppError::ValidationFailed(_))
-        );
-    }
-
-    #[test]
-    fn resolve_game_dir_with_game_subdir() {
-        let dir = tempfile::tempdir().unwrap();
-        fs::create_dir_all(dir.path().join("Game")).unwrap();
-
-        let config = Config {
-            league_path: Some(dir.path().to_path_buf()),
-            ..Config::default()
-        };
-        let result = GameDir::resolve(&config).unwrap();
-        assert!(result.path().ends_with("Game"));
-    }
-
-    #[test]
-    fn resolve_game_dir_with_data_dir() {
-        let dir = tempfile::tempdir().unwrap();
-        fs::create_dir_all(dir.path().join("DATA")).unwrap();
-
-        let config = Config {
-            league_path: Some(dir.path().to_path_buf()),
-            ..Config::default()
-        };
-        let result = GameDir::resolve(&config).unwrap();
-        assert_eq!(result.path(), dir.path());
-    }
-
-    #[test]
-    fn resolve_game_dir_neither_dir() {
-        let dir = tempfile::tempdir().unwrap();
-        let config = Config {
-            league_path: Some(dir.path().to_path_buf()),
-            ..Config::default()
-        };
-        assert_matches!(
-            GameDir::resolve(&config),
-            Err(AppError::ValidationFailed(_))
-        );
-    }
-
-    #[test]
-    fn list_game_wads_finds_nested_wads_and_lowercases() {
-        let dir = tempfile::tempdir().unwrap();
-        let data = dir.path().join("DATA");
-        let final_dir = data.join("FINAL").join("Champions");
-        fs::create_dir_all(&final_dir).unwrap();
-        fs::write(final_dir.join("Aatrox.wad.client"), b"").unwrap();
-        fs::write(final_dir.join("Ahri.wad.client"), b"").unwrap();
-        fs::write(data.join("Shared.wad"), b"").unwrap();
-        fs::write(final_dir.join("not-a-wad.txt"), b"").unwrap();
-
-        let wads = GameDir::from_path(dir.path()).wads().unwrap();
-        assert!(wads.contains(&"aatrox.wad.client".to_string()));
-        assert!(wads.contains(&"ahri.wad.client".to_string()));
-        assert!(wads.contains(&"shared.wad".to_string()));
-        assert_eq!(wads.len(), 3);
-    }
-
-    #[test]
-    fn list_game_wads_errors_when_data_missing() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_matches!(
-            GameDir::from_path(dir.path()).wads(),
-            Err(AppError::ValidationFailed(_))
-        );
-    }
-
-    #[test]
-    fn read_champion_names_reads_wad_stems() {
-        let dir = tempfile::tempdir().unwrap();
-        let champ_dir = dir.path().join("DATA").join("FINAL").join("Champions");
-        fs::create_dir_all(&champ_dir).unwrap();
-        fs::write(champ_dir.join("Aatrox.wad.client"), b"").unwrap();
-        fs::write(champ_dir.join("MonkeyKing.wad.client"), b"").unwrap();
-        fs::write(champ_dir.join("readme.txt"), b"").unwrap();
-
-        let mut names = GameDir::from_path(dir.path()).champion_names();
-        names.sort();
-        assert_eq!(names, vec!["Aatrox", "MonkeyKing"]);
-    }
-
-    #[test]
-    fn champion_archives_leave_out_localized_archives() {
-        let dir = tempfile::tempdir().unwrap();
-        let champ_dir = dir.path().join("DATA").join("FINAL").join("Champions");
-        fs::create_dir_all(&champ_dir).unwrap();
-        for name in [
-            "Ahri.wad.client",
-            "Ahri.en_US.wad.client",
-            "MonkeyKing.WAD.CLIENT",
-        ] {
-            fs::write(champ_dir.join(name), b"").unwrap();
-        }
-
-        let archives = GameDir::from_path(dir.path()).champion_archives().unwrap();
-
-        let names: Vec<&str> = archives.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(names, ["Ahri.wad.client", "MonkeyKing.WAD.CLIENT"]);
-    }
-
-    #[test]
-    fn an_archive_stem_drops_the_suffix_in_any_case() {
-        assert_eq!(archive_stem("Ahri.wad.client"), "Ahri");
-        assert_eq!(archive_stem("MonkeyKing.WAD.CLIENT"), "MonkeyKing");
-        assert_eq!(archive_stem("Ahri.en_US.wad.client"), "Ahri.en_US");
-        assert_eq!(archive_stem("client"), "client");
-        assert_eq!(archive_stem("Ahri.wad"), "Ahri.wad");
-    }
-
-    #[test]
-    fn read_champion_names_missing_dir_is_empty() {
-        let dir = tempfile::tempdir().unwrap();
-        assert!(GameDir::from_path(dir.path()).champion_names().is_empty());
-    }
-}
+mod tests;

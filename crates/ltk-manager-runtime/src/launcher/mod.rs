@@ -71,7 +71,20 @@ pub fn wait_for_game_exit(timeout: Duration) -> bool {
 
 /// Whether a League game process is running.
 pub fn is_game_running() -> bool {
-    ritoclient::processes::is_running(LEAGUE_GAME_EXE)
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("/usr/bin/pgrep")
+            .args(["-x", "LeagueofLegends"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        ritoclient::processes::is_running(LEAGUE_GAME_EXE)
+    }
 }
 
 /// The product and patchline the manager launches by default.

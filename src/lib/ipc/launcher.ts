@@ -32,6 +32,8 @@ export const commands = {
 	 *  reports rather than fails.
 	 */
 	getLaunchAvailability: () => __TAURI_INVOKE<({ ok: true; value: LaunchAvailability }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:launcher|get_launch_availability"),
+	/**  Returns whether the League game process is running. */
+	getGameRunning: () => __TAURI_INVOKE<({ ok: true; value: boolean }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:launcher|get_game_running"),
 	/**
 	 *  The League session the Riot Client has open, and start following it.
 	 * 
@@ -61,4 +63,4 @@ export const commands = {
 };
 
 /* Constants */
-export const commandNames = {"cancelLaunch":"plugin:launcher|cancel_launch","checkInstallMismatch":"plugin:launcher|check_install_mismatch","getLaunchAvailability":"plugin:launcher|get_launch_availability","getLeagueSession":"plugin:launcher|get_league_session","launchLeague":"plugin:launcher|launch_league","stopLeague":"plugin:launcher|stop_league","switchLeagueInstall":"plugin:launcher|switch_league_install"} as const;
+export const commandNames = {"cancelLaunch":"plugin:launcher|cancel_launch","checkInstallMismatch":"plugin:launcher|check_install_mismatch","getGameRunning":"plugin:launcher|get_game_running","getLaunchAvailability":"plugin:launcher|get_launch_availability","getLeagueSession":"plugin:launcher|get_league_session","launchLeague":"plugin:launcher|launch_league","stopLeague":"plugin:launcher|stop_league","switchLeagueInstall":"plugin:launcher|switch_league_install"} as const;

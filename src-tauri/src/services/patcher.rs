@@ -1,32 +1,50 @@
 //! The patcher service: starting and stopping the patcher, the overlay it builds, and what it
 //! found wrong with the mods it read.
 
-use crate::error::{AppError, AppResult, IpcResult};
+#[cfg(not(target_os = "macos"))]
+use crate::error::AppError;
+use crate::error::{AppResult, IpcResult};
 use crate::mods::{ChecksumMismatchInfo, ChecksumMismatchState, ModLibraryState};
+#[cfg(not(target_os = "macos"))]
 use crate::patcher::host::{HOOK_DLL_NAME, HOST_EXE_NAME};
+#[cfg(not(target_os = "macos"))]
 use crate::patcher::injector::INJECTOR_EXE_NAME;
+#[cfg(not(target_os = "macos"))]
 use crate::patcher::thread::TauriPatcherEvents;
+#[cfg(not(target_os = "macos"))]
 use crate::patcher::{
-    PatcherDeliveryState, PatcherError, PatcherEvents, PatcherHostState, PatcherPhase,
-    PatcherSession, PatcherState, PatcherThread, PreparedHost, SessionParams, SessionStores,
-    StoredPatcherConfig,
+    PatcherDeliveryState, PatcherEvents, PatcherThread, PreparedHost, SessionParams, SessionStores,
 };
-use crate::state::{GameStoreState, IncidentStoreState, SettingsState};
+use crate::patcher::{
+    PatcherError, PatcherHostState, PatcherPhase, PatcherSession, PatcherState, StoredPatcherConfig,
+};
+#[cfg(not(target_os = "macos"))]
+use crate::state::GameStoreState;
+use crate::state::{IncidentStoreState, SettingsState};
+#[cfg(not(target_os = "macos"))]
 use ltk_manager_base::advisory::Advisories;
-use ltk_manager_base::events::{OverlayProgress, PrepareStep};
+use ltk_manager_base::events::OverlayProgress;
+#[cfg(not(target_os = "macos"))]
+use ltk_manager_base::events::PrepareStep;
+#[cfg(not(target_os = "macos"))]
 use ltk_manager_base::utils::client_settings::LeagueClientSettings;
+#[cfg(not(target_os = "macos"))]
 use ltk_manager_base::utils::game::GameDir;
+#[cfg(not(target_os = "macos"))]
 use ltk_manager_runtime::diagnostics::binary_id::PatcherBinaries;
+#[cfg(not(target_os = "macos"))]
 use ltk_manager_runtime::patcher::delivery::Channel;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use crate::services::shared::off_thread;
 use std::collections::HashMap;
+#[cfg(not(target_os = "macos"))]
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, State};
 
 /// Hex length of a binary identity: the first 8 bytes of its SHA-256.
+#[cfg(not(target_os = "macos"))]
 const BINARY_HASH_LEN: usize = 16;
 
 /// Configuration for starting the patcher.
@@ -82,6 +100,7 @@ pub struct PatcherStatus {
 /// Resolve a bundled resource file (e.g. the injector executable) from the
 /// app's resource directory, falling back to next-to-executable and the crate's
 /// checked-in `resources/` folder for `tauri dev`.
+#[cfg(not(target_os = "macos"))]
 fn resolve_resource(app_handle: &AppHandle, file_name: &str) -> AppResult<PathBuf> {
     let resource_path = app_handle
         .path()
@@ -147,28 +166,24 @@ fn resolve_resource(app_handle: &AppHandle, file_name: &str) -> AppResult<PathBu
 /// and then runs the patcher loop. Progress is reported via events.
 #[tauri::command]
 #[specta::specta]
-pub fn start_patcher(
-    config: PatcherConfig,
-    app_handle: AppHandle,
-    state: State<PatcherState>,
-    host_state: State<PatcherHostState>,
-    settings: State<SettingsState>,
-    library: State<ModLibraryState>,
-    incidents: State<IncidentStoreState>,
-) -> IpcResult<()> {
-    let result = start_patcher_inner(
-        config,
-        &app_handle,
-        &state,
-        &host_state,
-        &settings,
-        &library,
-        &incidents,
-    );
-    if let Err(ref e) = result {
-        tracing::error!(error = ?e, "Start patcher failed");
-    }
-    result.into()
+pub async fn start_patcher(config: PatcherConfig, app_handle: AppHandle) -> IpcResult<()> {
+    off_thread(move || {
+        let result = start_patcher_inner(
+            config,
+            &app_handle,
+            &app_handle.state(),
+            &app_handle.state(),
+            &app_handle.state(),
+            &app_handle.state(),
+            &app_handle.state(),
+        );
+        if let Err(ref error) = result {
+            tracing::error!(?error, "Start patcher failed");
+        }
+
+        result
+    })
+    .await
 }
 
 pub(crate) fn start_patcher_inner(
@@ -180,9 +195,34 @@ pub(crate) fn start_patcher_inner(
     library: &State<ModLibraryState>,
     incidents: &State<IncidentStoreState>,
 ) -> AppResult<()> {
-    if cfg!(not(target_os = "windows")) {
-        return Err(PatcherError::UnsupportedPlatform.into());
+    #[cfg(target_os = "macos")]
+    {
+        let _ = (host_state, incidents);
+        crate::patcher::macos::start_macos_patcher(app_handle, state, settings, library, config)
     }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        if cfg!(not(target_os = "windows")) {
+            return Err(PatcherError::UnsupportedPlatform.into());
+        }
+
+        start_windows_patcher(
+            config, app_handle, state, host_state, settings, library, incidents,
+        )
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn start_windows_patcher(
+    config: PatcherConfig,
+    app_handle: &AppHandle,
+    state: &State<PatcherState>,
+    host_state: &State<PatcherHostState>,
+    settings: &State<SettingsState>,
+    library: &State<ModLibraryState>,
+    incidents: &State<IncidentStoreState>,
+) -> AppResult<()> {
     let telemetry = crate::telemetry::state(app_handle);
 
     tracing::debug!("Start patcher requested (external injector)");
@@ -283,6 +323,7 @@ pub(crate) fn start_patcher_inner(
 ///
 /// Reports the delivery as a build step through `events` when it has to wait for the network.
 /// Fails with [`PatcherError::DllUnavailable`] if no build is usable.
+#[cfg(not(target_os = "macos"))]
 fn prepare_host(
     delivery: &PatcherDeliveryState,
     channel: Channel,
@@ -418,6 +459,22 @@ pub fn get_checksum_mismatches(
     checksum_mismatches: State<Arc<ChecksumMismatchState>>,
 ) -> IpcResult<HashMap<String, Vec<ChecksumMismatchInfo>>> {
     IpcResult::ok(checksum_mismatches.by_mod())
+}
+
+/// Requests authorization for the macOS patcher helper.
+#[tauri::command]
+#[specta::specta]
+pub async fn pre_elevate_patcher(app_handle: AppHandle) -> IpcResult<()> {
+    #[cfg(target_os = "macos")]
+    {
+        off_thread(move || crate::patcher::macos::prepare_process_patcher(&app_handle)).await
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app_handle;
+        IpcResult::ok(())
+    }
 }
 
 /// The patcher service's row of `services/table.rs`.

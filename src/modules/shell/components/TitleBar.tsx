@@ -2,6 +2,7 @@ import {
   GearIcon,
   HouseIcon,
   MinusIcon,
+  ShieldCheckIcon,
   SquareIcon,
   StethoscopeIcon,
   XIcon,
@@ -11,6 +12,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { type ComponentType, useEffect, useRef, useState } from "react";
 
 import {
+  Button,
   ChromeSlot,
   CollectionIcon,
   IconButton,
@@ -19,15 +21,16 @@ import {
   PoroIcon,
   ScuttleIcon,
   Separator,
+  Spinner,
   Tooltip,
   useChromeGrounded,
 } from "@/components";
 import { usePlatformSupport, useResizeObserver } from "@/hooks";
 import { m } from "@/i18n";
-import { api, type AppInfo, type VerdictKind } from "@/lib/tauri";
+import { api, type AppInfo, isErr, type VerdictKind } from "@/lib/tauri";
 import { isInformational, useIncidents, useLatestIncident } from "@/modules/diagnostics";
 import { useHomeUnread } from "@/modules/home";
-import { type AppMark, useAppMark, useRollAppMark } from "@/stores";
+import { type AppMark, useAppMark, usePatcherAuthStore, useRollAppMark } from "@/stores";
 import { twMerge } from "@/utils";
 
 import { AppMenu } from "./AppMenu";
@@ -191,6 +194,21 @@ export function TitleBar({ title = "LTK Manager", appInfo }: TitleBarProps) {
   const [isMaximized, setIsMaximized] = useState(false);
   const appWindow = getCurrentWindow();
 
+  const patcherAuthStatus = usePatcherAuthStore((s) => s.status);
+  const setPatcherAuthRequesting = usePatcherAuthStore((s) => s.setRequesting);
+  const setPatcherAuthenticated = usePatcherAuthStore((s) => s.setAuthenticated);
+  const setPatcherAuthDenied = usePatcherAuthStore((s) => s.setDenied);
+
+  async function handleAuthenticatePatcher() {
+    setPatcherAuthRequesting();
+    const result = await api.preElevatePatcher();
+    if (isErr(result)) {
+      setPatcherAuthDenied();
+    } else {
+      setPatcherAuthenticated();
+    }
+  }
+
   useEffect(() => {
     // Check initial maximized state
     appWindow.isMaximized().then(setIsMaximized);
@@ -271,6 +289,27 @@ export function TitleBar({ title = "LTK Manager", appInfo }: TitleBarProps) {
       {/* Right: the cells that report state, the app menu, and window controls */}
       <div className={twMerge(SIDE, "justify-end")} data-tauri-drag-region>
         <div className="flex h-full items-center gap-0.5 px-1.5">
+          {isMacOS && (patcherAuthStatus === "denied" || patcherAuthStatus === "requesting") && (
+            <Tooltip content="Request patcher administrator permission">
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={handleAuthenticatePatcher}
+                disabled={patcherAuthStatus === "requesting"}
+                left={
+                  patcherAuthStatus === "requesting" ? (
+                    <Spinner size={12} className="text-current" />
+                  ) : (
+                    <ShieldCheckIcon className="size-3.5" />
+                  )
+                }
+                className="h-7 rounded-full border-red-400/55 bg-red-500/15 px-2.5 text-xs font-semibold text-red-400 hover:border-red-300/70 hover:bg-red-500/25 disabled:opacity-80"
+              >
+                {patcherAuthStatus === "requesting" ? "Requesting..." : "Authorize Patcher"}
+              </Button>
+            </Tooltip>
+          )}
+
           <UpdateButton />
 
           <NotificationCenter />

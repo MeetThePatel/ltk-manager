@@ -236,6 +236,7 @@ interface LaunchControlsProps {
 }
 
 function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
+  const { data: platform } = usePlatformSupport();
   const { data: mods = [], isLoading } = useInstalledMods();
   const { data: status } = usePatcherStatus();
   const { data: availability } = useLaunchAvailability();
@@ -269,7 +270,7 @@ function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
   // Settings still loading reads as classic: it is the default, and it is the
   // safer guess - a button that turns out not to launch beats one that launches
   // when the user never asked it to.
-  const classic = settings?.launchMode !== "modern";
+  const classic = settings?.launchMode !== "modern" || platform?.os === "macos";
 
   // A running client puts the launcher in the same place classic does, since
   // launching into it is a no-op and the button would be promising something it

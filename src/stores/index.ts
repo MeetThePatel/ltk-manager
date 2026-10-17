@@ -8,6 +8,7 @@ export * from "./installMismatch";
 export * from "./modHealthDrawer";
 export * from "./modTrace";
 export * from "./notifications";
+export * from "./patcherAuth";
 export * from "./patcherFailure";
 export * from "./patcherSession";
 export * from "./pendingRebuild";

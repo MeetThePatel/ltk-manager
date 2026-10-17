@@ -8,6 +8,7 @@
 //! Free-space and length thresholds: 1 GB / 128 chars.
 
 use fs_err as fs;
+use ltk_manager_base::utils::game::GameDir;
 use std::path::{Path, PathBuf};
 
 use super::{Category, Check, CheckCtx, CheckDetail, CheckSpec, Severity};
@@ -118,9 +119,8 @@ pub fn check_league_path(ctx: &CheckCtx) -> Check {
     let Some(p) = ctx.league_path.as_ref() else {
         return LEAGUE_EXISTS.result(Severity::Bad, "Not configured");
     };
-    let game_exe = p.join("Game").join("League of Legends.exe");
-    let mac_path = p.join("Contents").join("LoL").join("Game");
-    let exists = game_exe.exists() || mac_path.exists();
+
+    let exists = GameDir::resolve_path(p).is_ok_and(|game| game.has_executable());
     if !exists {
         let mut c = LEAGUE_EXISTS.result(
             Severity::Bad,
@@ -134,6 +134,7 @@ pub fn check_league_path(ctx: &CheckCtx) -> Check {
         );
         return c;
     }
+
     let mut c = LEAGUE_EXISTS.ok(p.display().to_string());
     let len = p.display().to_string().len();
     if len > PATH_LEN_WARN {
@@ -170,12 +171,11 @@ pub fn check_league_writability(ctx: &CheckCtx) -> Check {
     let Some(p) = ctx.league_path.as_ref() else {
         return LEAGUE_WRITABLE.result(Severity::Info, "League path not configured");
     };
-    let game_dir = p.join("Game");
-    let target = if game_dir.exists() {
-        game_dir
-    } else {
-        p.clone()
-    };
+
+    let target = GameDir::resolve_path(p)
+        .map(GameDir::into_path)
+        .unwrap_or_else(|_| p.clone());
+
     match probe_writable(&target) {
         Ok(()) => LEAGUE_WRITABLE.ok("Writable"),
         Err(e) => {
@@ -337,32 +337,4 @@ pub fn check_free_space(ctx: &CheckCtx) -> Check {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bytes_to_str_formats_units() {
-        assert_eq!(bytes_to_str(0), "0 B");
-        assert_eq!(bytes_to_str(1024), "1.0 KB");
-        assert_eq!(bytes_to_str(1024 * 1024), "1.0 MB");
-        assert_eq!(bytes_to_str(2 * 1024 * 1024 * 1024), "2.0 GB");
-    }
-
-    #[test]
-    fn cloud_token_detection() {
-        assert_eq!(
-            cloud_token_in_path(Path::new(r"C:\Users\foo\OneDrive\Mods")),
-            Some("OneDrive")
-        );
-        assert_eq!(
-            cloud_token_in_path(Path::new(r"D:\Riot Games\League of Legends")),
-            None
-        );
-    }
-
-    #[test]
-    fn probe_writable_works_in_temp() {
-        let dir = std::env::temp_dir();
-        assert!(probe_writable(&dir).is_ok());
-    }
-}
+mod tests;

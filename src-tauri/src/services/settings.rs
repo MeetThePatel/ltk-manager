@@ -306,18 +306,11 @@ fn auto_detect_league_path_inner(launch_mode: LaunchMode) -> Option<PathBuf> {
     Some(install_root.to_path_buf())
 }
 
-/// Validate a League installation path.
+/// Validates a League install root, macOS app bundle or game directory.
 #[tauri::command]
 #[specta::specta]
 pub fn validate_league_path(path: PathBuf) -> IpcResult<bool> {
-    let valid = if cfg!(target_os = "macos") {
-        // Path points to the .app bundle (e.g. /Applications/League of Legends.app)
-        path.join("Contents").join("LoL").join("Game").exists()
-            // Path points to the LoL root inside the bundle
-            || path.join("Game").join("League of Legends.app").exists()
-    } else {
-        path.join("Game").join("League of Legends.exe").exists()
-    };
+    let valid = GameDir::resolve_path(&path).is_ok_and(|game| game.has_executable());
     IpcResult::ok(valid)
 }
 

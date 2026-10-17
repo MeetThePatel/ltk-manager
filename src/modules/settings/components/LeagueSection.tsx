@@ -4,10 +4,13 @@ import {
   Button,
   LeagueIcon,
   PathField,
+  type PathFieldProps,
   type PathValidity,
   RadioGroup,
   SectionCard,
 } from "@/components";
+import { usePlatformSupport } from "@/hooks";
+import { m } from "@/i18n";
 import type { LaunchMode } from "@/lib/tauri";
 import { useAutoDetectLeaguePath, useValidateLeaguePath } from "@/modules/settings/api";
 
@@ -18,37 +21,20 @@ import { SettingSwitch } from "./SettingSwitch";
 
 const LAUNCH_MODES: {
   value: LaunchMode;
-  title: string;
-  description: string;
+  title: () => string;
+  description: () => string;
 }[] = [
   {
     value: "classic",
-    title: "Classic",
-    description: "Play only starts the patcher. Start League however you normally do.",
+    title: m.settings_league_classic_title,
+    description: m.settings_league_classic_description,
   },
   {
     value: "modern",
-    title: "Modern",
-    description:
-      "Play starts the patcher and then League. One button for the whole thing, driven through the Riot Client.",
+    title: m.settings_league_modern_title,
+    description: m.settings_league_modern_description,
   },
 ];
-
-const INVALID_PATH_HINT = (
-  <>
-    Could not find League of Legends at this path. Make sure it points to the folder containing the{" "}
-    <code className="rounded-sm bg-surface-700 px-1 font-mono">Game</code> directory.
-  </>
-);
-
-const STOP_PATCHER_HINT =
-  "The Riot Client tells the manager when your game ends, and the patcher stops with it. Leave " +
-  "this off to play several games in a row on one patch.";
-
-const HIDE_RIOT_CLIENT_HINT =
-  "Only the window is hidden. League needs the Riot Client for the whole session, so it keeps " +
-  "running in the system tray, and it stays there when you close League. Click the tray icon " +
-  "whenever you want it back.";
 
 /** A check that has not run, or failed to run, leaves the input unmarked. */
 function pathValidity(valid: boolean | undefined): PathValidity | undefined {
@@ -56,11 +42,22 @@ function pathValidity(valid: boolean | undefined): PathValidity | undefined {
   return valid ? "valid" : "invalid";
 }
 
+/** League installation and launch settings. */
 export function LeagueSection() {
   const settings = useLoadedSettings();
   const update = useUpdateSettings();
   const { data: pathIsValid } = useValidateLeaguePath(settings.leaguePath);
   const autoDetect = useAutoDetectLeaguePath();
+  const { data: platform } = usePlatformSupport();
+  const pathPicker: PathFieldProps =
+    platform?.os === "macos"
+      ? {
+          pick: "file",
+          filters: [{ name: m.settings_league_bundle_label(), extensions: ["app"] }],
+          value: settings.leaguePath,
+          onSelect: selectPath,
+        }
+      : { pick: "directory", value: settings.leaguePath, onSelect: selectPath };
 
   function selectPath(path: string) {
     update({ leaguePath: path, firstRunComplete: true });
@@ -76,22 +73,20 @@ export function LeagueSection() {
   }
 
   return (
-    <SectionCard title="League of Legends" icon={<LeagueIcon className="size-5" />}>
-      <SettingGroup id="general.installation" title="Installation">
+    <SectionCard title={m.settings_league_title()} icon={<LeagueIcon className="size-5" />}>
+      <SettingGroup id="general.installation" title={m.settings_league_installation_title()}>
         <SettingRow
           kind="action"
           layout="stacked"
           setting="leaguePath"
           control={
             <PathField
-              pick="directory"
-              aria-label="Installation path"
-              value={settings.leaguePath}
-              onSelect={selectPath}
-              placeholder="Not configured"
-              dialogTitle="Select League of Legends Installation"
+              {...pathPicker}
+              aria-label={m.settings_league_path_label()}
+              placeholder={m.settings_league_path_placeholder()}
+              dialogTitle={m.settings_league_path_dialog_title()}
               validity={pathValidity(pathIsValid)}
-              error={pathIsValid === false && INVALID_PATH_HINT}
+              error={pathIsValid === false && m.settings_league_path_hint()}
               actions={
                 <Button
                   variant="outline"
@@ -100,7 +95,7 @@ export function LeagueSection() {
                   onClick={handleAutoDetect}
                   className="shrink-0"
                 >
-                  Auto-detect
+                  {m.settings_league_detect_action()}
                 </Button>
               }
             />
@@ -108,12 +103,12 @@ export function LeagueSection() {
         />
       </SettingGroup>
 
-      <SettingGroup id="general.launching" title="Launching">
+      <SettingGroup id="general.launching" title={m.settings_league_launching_title()}>
         <SettingRow
           kind="action"
           layout="stacked"
           setting="launchMode"
-          description="Whichever you pick, the other action stays on the button's menu."
+          description={m.settings_league_launching_description()}
           control={
             <RadioGroup.Root
               value={settings.launchMode}
@@ -124,8 +119,8 @@ export function LeagueSection() {
                   <RadioGroup.Card
                     key={mode.value}
                     value={mode.value}
-                    title={mode.title}
-                    description={mode.description}
+                    title={mode.title()}
+                    description={mode.description()}
                   />
                 ))}
               </RadioGroup.Options>
@@ -135,13 +130,13 @@ export function LeagueSection() {
 
         <SettingRow
           setting="hideRiotClientOnLaunch"
-          hint={HIDE_RIOT_CLIENT_HINT}
+          hint={m.settings_league_hide_client_hint()}
           control={<SettingSwitch setting="hideRiotClientOnLaunch" />}
         />
 
         <SettingRow
           setting="stopPatcherOnSessionEnd"
-          hint={STOP_PATCHER_HINT}
+          hint={m.settings_league_stop_patcher_hint()}
           control={<SettingSwitch setting="stopPatcherOnSessionEnd" />}
         />
       </SettingGroup>

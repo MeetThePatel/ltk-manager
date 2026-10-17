@@ -133,6 +133,13 @@ pub async fn get_launch_availability(app_handle: AppHandle) -> IpcResult<LaunchA
     off_thread(move || Ok(launcher.availability())).await
 }
 
+/// Returns whether the League game process is running.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_game_running() -> IpcResult<bool> {
+    off_thread(|| Ok(ltk_manager_runtime::launcher::is_game_running())).await
+}
+
 /// The League session the Riot Client has open, and start following it.
 ///
 /// What a frontend asks on mount. Events alone are not enough there: a session

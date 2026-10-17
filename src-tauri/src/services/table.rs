@@ -251,12 +251,14 @@ services! {
         rebuild_overlay,
         get_patcher_status,
         get_checksum_mismatches,
+        pre_elevate_patcher,
     }
     launcher("launcher") {
         launch_league,
         cancel_launch,
         stop_league,
         get_launch_availability,
+        get_game_running,
         get_league_session,
         check_install_mismatch,
         switch_league_install,

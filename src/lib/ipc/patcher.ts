@@ -37,7 +37,9 @@ export const commands = {
 	 *  in mod details.
 	 */
 	getChecksumMismatches: () => __TAURI_INVOKE<({ ok: true; value: { [key in string]: ChecksumMismatchInfo[] } }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:patcher|get_checksum_mismatches"),
+	/**  Requests authorization for the macOS patcher helper. */
+	preElevatePatcher: () => __TAURI_INVOKE<({ ok: true; value: null }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:patcher|pre_elevate_patcher"),
 };
 
 /* Constants */
-export const commandNames = {"getChecksumMismatches":"plugin:patcher|get_checksum_mismatches","getPatcherStatus":"plugin:patcher|get_patcher_status","rebuildOverlay":"plugin:patcher|rebuild_overlay","startPatcher":"plugin:patcher|start_patcher","stopPatcher":"plugin:patcher|stop_patcher"} as const;
+export const commandNames = {"getChecksumMismatches":"plugin:patcher|get_checksum_mismatches","getPatcherStatus":"plugin:patcher|get_patcher_status","preElevatePatcher":"plugin:patcher|pre_elevate_patcher","rebuildOverlay":"plugin:patcher|rebuild_overlay","startPatcher":"plugin:patcher|start_patcher","stopPatcher":"plugin:patcher|stop_patcher"} as const;

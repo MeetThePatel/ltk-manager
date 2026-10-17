@@ -202,6 +202,7 @@ export const api = {
   rebuildOverlay: patcher.rebuildOverlay,
   getPatcherStatus: patcher.getPatcherStatus,
   getChecksumMismatches: patcher.getChecksumMismatches,
+  preElevatePatcher: patcher.preElevatePatcher,
 
   // Launcher
   // Resolves to null when a launch was already in flight - a redundant click.
@@ -211,6 +212,7 @@ export const api = {
   cancelLaunch: launcher.cancelLaunch,
   stopLeague: launcher.stopLeague,
   getLaunchAvailability: launcher.getLaunchAvailability,
+  getGameRunning: launcher.getGameRunning,
   // Also starts following the session it reports, so a game already in progress
   // when the app opened still reaches the session events.
   getLeagueSession: launcher.getLeagueSession,

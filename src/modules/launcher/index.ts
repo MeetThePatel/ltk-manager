@@ -2,6 +2,7 @@ export {
   launcherKeys,
   type PlayStep,
   useCancelLaunch,
+  useGameRunning,
   useInstallMismatchWatch,
   useLaunchAvailability,
   useLaunchErrorToast,
