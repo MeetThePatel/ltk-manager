@@ -1,8 +1,11 @@
 use crate::error::{AppError, IpcResult};
-use crate::mods::{ModLibraryState, Profile};
+use crate::mods::ModLibraryState;
 use crate::patcher::PatcherState;
 use crate::services::shared::Library;
 use crate::state::SettingsState;
+use ltk_manager_library::mods::{
+    FontSelection, FontValidation, LeagueFontSettings, Profile, SystemFont,
+};
 use tauri::State;
 
 /// Get all profiles.
@@ -63,4 +66,41 @@ pub fn rename_mod_profile(
         .0
         .rename_profile(&config, profile_id, new_name)
         .into()
+}
+
+/// Read League font settings for the given profile ID, or active profile if None.
+#[tauri::command]
+#[specta::specta]
+pub fn get_league_font_settings(
+    profile_id: Option<String>,
+    library: Library,
+) -> IpcResult<LeagueFontSettings> {
+    library.with(|library, config| library.get_league_font_settings(config, profile_id))
+}
+
+/// Set League font settings for the given profile ID, or active profile if None.
+#[tauri::command]
+#[specta::specta]
+pub fn set_league_font_settings(
+    font_settings: LeagueFontSettings,
+    profile_id: Option<String>,
+    library: Library,
+) -> IpcResult<Profile> {
+    library.with_refresh(|library, config| {
+        library.set_league_font_settings(config, profile_id, font_settings)
+    })
+}
+
+/// List all system fonts with validation information.
+#[tauri::command]
+#[specta::specta]
+pub fn list_system_fonts() -> IpcResult<Vec<SystemFont>> {
+    IpcResult::ok(crate::league_font::discover_system_fonts())
+}
+
+/// Validate a selected system/local font file.
+#[tauri::command]
+#[specta::specta]
+pub fn validate_league_font(selection: FontSelection) -> IpcResult<FontValidation> {
+    IpcResult::ok(crate::league_font::validate_league_font(selection))
 }

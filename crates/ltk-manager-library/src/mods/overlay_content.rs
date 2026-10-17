@@ -18,7 +18,7 @@ use crate::mods::StorageLayout as _;
 use crate::mods::archive::metadata::load_mod_project;
 use crate::mods::index::get_active_profile;
 use crate::mods::index::{LibraryModEntry, ModArchiveFormat};
-use crate::mods::types::{Profile, ProfileSlug};
+use crate::mods::types::{LeagueFontSettings, Profile, ProfileSlug};
 use chrono::Utc;
 use fs_err::File;
 use ltk_manager_assets::mod_archive::open_modpkg;
@@ -86,7 +86,11 @@ impl ModLibrary {
         &self,
         config: &Config,
         advisories: &mut Advisories,
-    ) -> AppResult<(ProfileSlug, Vec<ltk_overlay::EnabledMod>)> {
+    ) -> AppResult<(
+        ProfileSlug,
+        Vec<ltk_overlay::EnabledMod>,
+        LeagueFontSettings,
+    )> {
         self.with_index(config, |storage_dir, index| {
             let active_profile_id = index.active_profile_id.clone();
             let active_profile = index
@@ -94,6 +98,7 @@ impl ModLibrary {
                 .iter()
                 .find(|p| p.id == active_profile_id)
                 .ok_or_else(|| AppError::Other("Active profile not found".to_string()))?;
+            let font_settings = active_profile.font_settings.clone();
 
             let now = Utc::now();
             let mut enabled_mods = Vec::new();
@@ -138,7 +143,7 @@ impl ModLibrary {
                 });
             }
 
-            Ok((active_profile.slug.clone(), enabled_mods))
+            Ok((active_profile.slug.clone(), enabled_mods, font_settings))
         })
     }
 }

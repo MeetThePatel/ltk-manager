@@ -213,7 +213,7 @@ impl ModLibrary {
 
         let game_dir = ltk_manager_base::utils::game::GameDir::resolve(config)?;
         let mut advisories = Advisories::default();
-        let (profile_slug, enabled_mods) =
+        let (profile_slug, enabled_mods, font_settings) =
             self.get_enabled_mods_for_overlay(config, &mut advisories)?;
 
         let profile_dir = storage_dir.profile_dir(profile_slug.as_str());
@@ -246,6 +246,7 @@ impl ModLibrary {
         } = builtin_mods::inject(
             &storage_dir,
             &config.builtin_mods,
+            &font_settings,
             &game_dir,
             &*tables,
             mods,

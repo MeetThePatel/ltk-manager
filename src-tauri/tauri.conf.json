@@ -38,6 +38,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "externalBin": ["binaries/ltk-font-scaler"],
     "resources": {
       "resources/**/*": "./",
       "file-icons/*.ico": "file-icons/"

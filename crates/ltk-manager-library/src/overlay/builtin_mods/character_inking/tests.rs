@@ -471,6 +471,7 @@ fn an_injected_inking_project_declares_a_manifest_that_loads() {
     let mods = inject(
         storage.path(),
         &settings,
+        &crate::mods::LeagueFontSettings::default(),
         &GameDir::from_path(game.path()),
         &tables(&[]),
         Vec::new(),

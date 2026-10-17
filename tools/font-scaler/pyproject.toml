@@ -1,0 +1,9 @@
+[project]
+name = "ltk-font-scaler"
+version = "0.1.0"
+description = "LTK Manager bundled League font scaling helper"
+requires-python = ">=3.11"
+dependencies = ["fonttools>=4.63.0"]
+
+[project.scripts]
+ltk-font-scaler = "ltk_font_scaler:main"

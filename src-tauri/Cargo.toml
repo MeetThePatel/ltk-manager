@@ -83,6 +83,8 @@ notify = { workspace = true }
 notify-debouncer-mini = { workspace = true }
 fs-err = { workspace = true }
 walkdir = { workspace = true }
+fontdb = "0.21"
+ttf-parser = "0.21"
 
 reqwest = { workspace = true }
 url = "2"

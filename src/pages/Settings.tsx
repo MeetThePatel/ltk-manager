@@ -26,6 +26,7 @@ import {
   GeneralSection,
   HotkeySection,
   IntegrationsSection,
+  LeagueFontSection,
   LibrarySection,
   PatchingSection,
   SettingFocusProvider,
@@ -127,8 +128,9 @@ export function Settings() {
             </Tabs.Panel>
 
             <Tabs.Panel value="builtins">
-              <ReadingColumn>
+              <ReadingColumn gap={8}>
                 <BuiltinModsSection />
+                <LeagueFontSection />
               </ReadingColumn>
             </Tabs.Panel>
 

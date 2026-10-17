@@ -125,6 +125,10 @@ services! {
         delete_mod_profile,
         switch_mod_profile,
         rename_mod_profile,
+        get_league_font_settings,
+        set_league_font_settings,
+        list_system_fonts,
+        validate_league_font,
         // Health
         check_mod_health,
         sweep_mod_health,

@@ -10,6 +10,7 @@ mod error;
 mod events;
 mod hotkeys;
 mod ipc;
+pub mod league_font;
 #[cfg(debug_assertions)]
 mod log_layer;
 mod logging;

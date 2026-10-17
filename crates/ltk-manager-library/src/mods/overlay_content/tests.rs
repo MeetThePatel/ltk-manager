@@ -180,7 +180,7 @@ fn the_overlay_takes_a_fantome_with_no_archive_and_skips_a_missing_mod() {
     crate::mods::index::document::save_library_index(storage.path(), &index).unwrap();
 
     let mut advisories = Advisories::default();
-    let (_slug, enabled) = library
+    let (_slug, enabled, _font) = library
         .get_enabled_mods_for_overlay(&config, &mut advisories)
         .unwrap();
     let ids: Vec<&str> = enabled.iter().map(|m| m.id.as_str()).collect();
@@ -229,7 +229,7 @@ fn resolve(
     config: &Config,
 ) -> (Vec<String>, Vec<(AdvisoryCode, Option<AdvisorySubject>)>) {
     let mut advisories = Advisories::default();
-    let (_slug, enabled) = library
+    let (_slug, enabled, _font) = library
         .get_enabled_mods_for_overlay(config, &mut advisories)
         .unwrap();
     let ids = enabled.into_iter().map(|m| m.id).collect();
@@ -286,7 +286,7 @@ fn a_mod_with_layers_and_no_choice_applies_base_and_raises_layers_unset() {
     );
 
     let mut advisories = Advisories::default();
-    let (_slug, enabled) = library
+    let (_slug, enabled, _font) = library
         .get_enabled_mods_for_overlay(&config, &mut advisories)
         .unwrap();
 

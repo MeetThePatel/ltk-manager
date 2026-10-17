@@ -52,9 +52,11 @@ pub use index::document::ModArchiveFormat;
 pub use index::layout_migration::LayoutMigrationState;
 pub use layout::{StorageLayout, is_library_entry};
 pub use types::{
-    BulkInstallResult, ClearedKeptSort, EditModMetadataArgs, InstallOutcome, InstalledMod,
-    KeptSort, KeptSortField, LibraryFolder, ModLicense, ModOrigin, Profile, ReorderOutcome,
-    SortDirection,
+    BulkInstallResult, ClearedKeptSort, DEFAULT_FONT_SIZE_PERCENT, EditModMetadataArgs,
+    FontSelection, FontValidation, FontValidationIssue, FontValidationSeverity, InstallOutcome,
+    InstalledMod, KeptSort, KeptSortField, LeagueFontSettings, LibraryFolder,
+    MAX_FONT_SIZE_PERCENT, MIN_FONT_SIZE_PERCENT, ModLicense, ModOrigin, Profile, ReorderOutcome,
+    SortDirection, SystemFont, default_league_font_size_percent,
 };
 
 use crate::overlay::OverlayStorageExt;

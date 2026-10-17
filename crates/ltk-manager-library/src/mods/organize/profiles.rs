@@ -8,7 +8,10 @@ use uuid::Uuid;
 
 use crate::mods::ModLibrary;
 use crate::mods::index::{get_active_profile, get_profile_by_id, resolve_profile_dirs};
-use crate::mods::types::{Profile, ProfileSlug};
+use crate::mods::types::{
+    LeagueFontSettings, MAX_FONT_SIZE_PERCENT, MIN_FONT_SIZE_PERCENT, Profile, ProfileSlug,
+    default_league_font_size_percent,
+};
 
 impl ModLibrary {
     /// Create a new profile.
@@ -49,6 +52,7 @@ impl ModLibrary {
                 layer_states: HashMap::new(),
                 created_at: Utc::now(),
                 last_used: Utc::now(),
+                font_settings: LeagueFontSettings::default(),
             };
 
             let (overlay_dir, cache_dir) = resolve_profile_dirs(storage_dir, &profile.slug);
@@ -194,4 +198,66 @@ impl ModLibrary {
             Ok(profile.clone())
         })
     }
+
+    /// Read League font settings for the given profile ID, or active profile if None.
+    pub fn get_league_font_settings(
+        &self,
+        config: &Config,
+        profile_id: Option<String>,
+    ) -> AppResult<LeagueFontSettings> {
+        self.with_index(config, |_storage_dir, index| {
+            let profile = match profile_id {
+                Some(id) => get_profile_by_id(index, &id)?,
+                None => get_active_profile(index)?,
+            };
+
+            Ok(profile.font_settings.clone())
+        })
+    }
+
+    /// Update League font settings for the given profile ID, or active profile if None.
+    pub fn set_league_font_settings(
+        &self,
+        config: &Config,
+        profile_id: Option<String>,
+        font_settings: LeagueFontSettings,
+    ) -> AppResult<Profile> {
+        let font_settings = normalize_league_font_settings(font_settings)?;
+
+        self.mutate_index(config, |_storage_dir, index| {
+            let target_id = profile_id.unwrap_or_else(|| index.active_profile_id.clone());
+            let profile = index
+                .profiles
+                .iter_mut()
+                .find(|p| p.id == target_id)
+                .ok_or_else(|| AppError::Other("Profile not found".to_string()))?;
+
+            profile.font_settings = font_settings;
+            let result = profile.clone();
+
+            tracing::info!("Updated font settings for profile: {}", result.name);
+            Ok(result)
+        })
+    }
+}
+
+/// Normalizes and validates font settings before storing in profile.
+pub fn normalize_league_font_settings(
+    mut font_settings: LeagueFontSettings,
+) -> AppResult<LeagueFontSettings> {
+    if !font_settings.enabled {
+        font_settings.single_font = None;
+        font_settings.size_percent = default_league_font_size_percent();
+    } else if font_settings.single_font.is_none() {
+        return Err(AppError::Other(
+            "League font customization is enabled but no font is selected".to_string(),
+        ));
+    } else if !(MIN_FONT_SIZE_PERCENT..=MAX_FONT_SIZE_PERCENT).contains(&font_settings.size_percent)
+    {
+        return Err(AppError::Other(format!(
+            "League font size percentage must be between {MIN_FONT_SIZE_PERCENT}% and {MAX_FONT_SIZE_PERCENT}%"
+        )));
+    }
+
+    Ok(font_settings)
 }

@@ -7,6 +7,7 @@ import type {
   ImportFantomeArgs,
   ImportGitRepoArgs,
   LaunchTarget,
+  LeagueFontSettings,
   MapPath,
   MaterialSource,
   NavGridSource,
@@ -229,6 +230,12 @@ export const api = {
   deleteModProfile: library.deleteModProfile,
   switchModProfile: library.switchModProfile,
   renameModProfile: library.renameModProfile,
+  getLeagueFontSettings: (profileId?: string | null) =>
+    library.getLeagueFontSettings(profileId ?? null),
+  setLeagueFontSettings: (fontSettings: LeagueFontSettings, profileId?: string | null) =>
+    library.setLeagueFontSettings(fontSettings, profileId ?? null),
+  listSystemFonts: library.listSystemFonts,
+  validateLeagueFont: library.validateLeagueFont,
 
   // Folders
   getFolders: library.getFolders,

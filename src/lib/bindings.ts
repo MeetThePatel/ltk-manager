@@ -3288,6 +3288,31 @@ export type FolderWad = {
 	packed: boolean,
 };
 
+/**  A selected local or system font. */
+export type FontSelection = {
+	family: string,
+	fullName: string,
+	style: string,
+	weight: number,
+	path: string,
+	faceIndex?: number | null,
+};
+
+/**  Validation details for a font file. */
+export type FontValidation = {
+	isValid: boolean,
+	issues: FontValidationIssue[],
+};
+
+/**  A specific validation issue or warning. */
+export type FontValidationIssue = {
+	severity: FontValidationSeverity,
+	message: string,
+};
+
+/**  Severity level of a validation issue. */
+export type FontValidationSeverity = "warning" | "error";
+
 /**  A map skin every game can be made to show. */
 export type ForcibleMapSkin = {
 	/**  The skin's `name`, which the setting stores. */
@@ -5014,6 +5039,13 @@ export type LeafValue =
 { type: "wadChunkLink"; text: string } | 
 /**  An object path, or `0x` and eight hex digits. */
 { type: "objectLink"; text: string };
+
+/**  League font settings configured for a profile. */
+export type LeagueFontSettings = {
+	enabled?: boolean,
+	singleFont?: FontSelection | null,
+	sizePercent?: number,
+};
 
 /**  A named folder for grouping mods in the library. */
 export type LibraryFolder = LibraryFolder_Serialize | LibraryFolder_Deserialize;
@@ -7792,6 +7824,8 @@ export type Profile = {
 	createdAt: string,
 	/**  Last time this profile was used/switched to */
 	lastUsed: string,
+	/**  League font overrides configured for this profile. */
+	fontSettings?: LeagueFontSettings,
 };
 
 /**  Slugified profile name used as the filesystem directory name. */
@@ -9930,6 +9964,18 @@ export type SyncGroup = {
 	hash: string,
 	/**  `mType`. */
 	kind: number,
+};
+
+/**  A discovered system font. */
+export type SystemFont = {
+	family: string,
+	fullName: string,
+	style: string,
+	weight: number,
+	path: string,
+	faceIndex?: number | null,
+	isValid: boolean,
+	issues?: FontValidationIssue[],
 };
 
 /**  The post that the publish dialog selects when it opens, and why. */

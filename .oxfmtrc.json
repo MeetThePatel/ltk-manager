@@ -30,6 +30,7 @@
     ".github/",
     "src-tauri/",
     "crates/dxbc-spirv-sys/vendor/",
+    ".opencode/",
     ".specify/",
     "project.inlang/*",
     "!project.inlang/settings.json",

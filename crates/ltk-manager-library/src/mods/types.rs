@@ -9,6 +9,7 @@ use chrono::{DateTime, Utc};
 use ltk_manager_base::events::ModStorage;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 /// Slugified profile name used as the filesystem directory name.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +72,101 @@ pub struct Profile {
     pub created_at: DateTime<Utc>,
     /// Last time this profile was used/switched to
     pub last_used: DateTime<Utc>,
+    /// League font overrides configured for this profile.
+    #[serde(default)]
+    pub font_settings: LeagueFontSettings,
+}
+
+/// Default League font size scale percentage.
+pub const DEFAULT_FONT_SIZE_PERCENT: u16 = 100;
+/// Minimum allowed League font size scale percentage.
+pub const MIN_FONT_SIZE_PERCENT: u16 = 50;
+/// Maximum allowed League font size scale percentage.
+pub const MAX_FONT_SIZE_PERCENT: u16 = 150;
+
+pub fn default_league_font_size_percent() -> u16 {
+    DEFAULT_FONT_SIZE_PERCENT
+}
+
+/// League font settings configured for a profile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct LeagueFontSettings {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub single_font: Option<FontSelection>,
+    #[serde(default = "default_league_font_size_percent")]
+    pub size_percent: u16,
+}
+
+impl Default for LeagueFontSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            single_font: None,
+            size_percent: default_league_font_size_percent(),
+        }
+    }
+}
+
+/// A selected local or system font.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct FontSelection {
+    pub family: String,
+    pub full_name: String,
+    pub style: String,
+    pub weight: u16,
+    pub path: PathBuf,
+    #[serde(default)]
+    pub face_index: Option<u32>,
+}
+
+/// A discovered system font.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SystemFont {
+    pub family: String,
+    pub full_name: String,
+    pub style: String,
+    pub weight: u16,
+    pub path: PathBuf,
+    #[serde(default)]
+    pub face_index: Option<u32>,
+    pub is_valid: bool,
+    #[serde(default)]
+    pub issues: Vec<FontValidationIssue>,
+}
+
+/// Validation details for a font file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct FontValidation {
+    pub is_valid: bool,
+    pub issues: Vec<FontValidationIssue>,
+}
+
+/// A specific validation issue or warning.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct FontValidationIssue {
+    pub severity: FontValidationSeverity,
+    pub message: String,
+}
+
+/// Severity level of a validation issue.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum FontValidationSeverity {
+    Warning,
+    Error,
 }
 
 /// A mod layer shown in the UI.
@@ -392,6 +488,7 @@ mod tests {
                 layer_states: HashMap::new(),
                 created_at: Utc::now(),
                 last_used: Utc::now(),
+                font_settings: LeagueFontSettings::default(),
             }],
             active_profile_id: "p1".to_string(),
             folders: vec![LibraryFolder {
@@ -420,6 +517,7 @@ mod tests {
                 layer_states: HashMap::new(),
                 created_at: Utc::now(),
                 last_used: Utc::now(),
+                font_settings: LeagueFontSettings::default(),
             }],
             active_profile_id: "p1".to_string(),
             folders: vec![LibraryFolder {
@@ -448,6 +546,7 @@ mod tests {
                 layer_states: HashMap::new(),
                 created_at: Utc::now(),
                 last_used: Utc::now(),
+                font_settings: LeagueFontSettings::default(),
             }],
             active_profile_id: "p1".to_string(),
             folders: vec![LibraryFolder {
@@ -485,6 +584,7 @@ mod tests {
             layer_states: HashMap::new(),
             created_at: Utc::now(),
             last_used: Utc::now(),
+            font_settings: LeagueFontSettings::default(),
         });
 
         let slug = ProfileSlug::from_name("My Profile").unwrap();

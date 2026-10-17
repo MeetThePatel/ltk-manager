@@ -297,6 +297,7 @@ fn a_built_in_mod_turned_on_is_written_and_injected() {
     let mods = inject(
         storage.path(),
         &ward_skins_turned(true),
+        &crate::mods::LeagueFontSettings::default(),
         &GameDir::from_path(game.path()),
         &Tables::default(),
         Vec::new(),
@@ -328,6 +329,7 @@ fn a_built_in_mod_turned_off_is_removed() {
     inject(
         storage.path(),
         &ward_skins_turned(true),
+        &crate::mods::LeagueFontSettings::default(),
         &game_dir,
         &Tables::default(),
         Vec::new(),
@@ -341,6 +343,7 @@ fn a_built_in_mod_turned_off_is_removed() {
     let mods = inject(
         storage.path(),
         &ward_skins_turned(false),
+        &crate::mods::LeagueFontSettings::default(),
         &game_dir,
         &Tables::default(),
         Vec::new(),
@@ -372,6 +375,7 @@ fn a_directory_no_built_in_mod_owns_is_removed() {
     inject(
         storage.path(),
         &ward_skins_turned(false),
+        &crate::mods::LeagueFontSettings::default(),
         &GameDir::from_path(game.path()),
         &Tables::default(),
         Vec::new(),
@@ -403,6 +407,7 @@ fn inject_reports_each_built_in_mod_before_it_generates() {
     inject(
         storage.path(),
         &ward_skins_turned(true),
+        &crate::mods::LeagueFontSettings::default(),
         &GameDir::from_path(game.path()),
         &Tables::default(),
         Vec::new(),
@@ -444,6 +449,7 @@ fn inject_reuses_a_project_whose_inputs_are_unchanged() {
         inject(
             storage.path(),
             settings,
+            &crate::mods::LeagueFontSettings::default(),
             &game_dir,
             &Tables::default(),
             Vec::new(),
@@ -492,6 +498,7 @@ fn inject_regenerates_a_project_when_a_setting_or_the_game_changes() {
         inject(
             storage.path(),
             settings,
+            &crate::mods::LeagueFontSettings::default(),
             &GameDir::from_path(game),
             &Tables::default(),
             Vec::new(),
@@ -523,6 +530,7 @@ fn inject_never_reuses_a_project_of_a_game_whose_build_is_unknown() {
         inject(
             storage.path(),
             &ward_skins_turned(true),
+            &crate::mods::LeagueFontSettings::default(),
             &GameDir::from_path(game.path()),
             &Tables::default(),
             Vec::new(),
@@ -549,6 +557,7 @@ fn inject_fails_with_called_off_before_a_built_in_mod_generates() {
     let result = inject(
         storage.path(),
         &ward_skins_turned(true),
+        &crate::mods::LeagueFontSettings::default(),
         &GameDir::from_path(game.path()),
         &Tables::default(),
         Vec::new(),
@@ -583,6 +592,7 @@ fn a_built_in_mod_goes_above_every_other_mod() {
     let mods = inject(
         storage.path(),
         &ward_skins_turned(true),
+        &crate::mods::LeagueFontSettings::default(),
         &GameDir::from_path(game.path()),
         &Tables::default(),
         vec![fs_mod("installed", installed.path())],
@@ -615,6 +625,7 @@ fn every_built_in_mod_turned_on_is_injected_in_priority_order() {
     let mods = inject(
         storage.path(),
         &settings,
+        &crate::mods::LeagueFontSettings::default(),
         &GameDir::from_path(game.path()),
         &Tables::default(),
         Vec::new(),

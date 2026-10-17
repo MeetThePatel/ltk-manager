@@ -8,6 +8,7 @@ export { DiskUsageSection } from "./DiskUsageSection";
 export { GeneralSection } from "./GeneralSection";
 export { HotkeySection } from "./HotkeySection";
 export { IntegrationsSection } from "./IntegrationsSection";
+export { LeagueFontSection } from "./LeagueFontSection";
 export { LibrarySection } from "./LibrarySection";
 export { PatchingSection } from "./PatchingSection";
 export { SettingFocusProvider } from "./SettingFocus";

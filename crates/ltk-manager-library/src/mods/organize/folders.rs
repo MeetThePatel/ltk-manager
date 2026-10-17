@@ -476,6 +476,7 @@ mod tests {
             layer_states: HashMap::new(),
             created_at: Utc::now(),
             last_used: Utc::now(),
+            font_settings: crate::mods::types::LeagueFontSettings::default(),
         }
     }
 
