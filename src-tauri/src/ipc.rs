@@ -14,13 +14,14 @@ fn builder() -> Builder<Wry> {
     use ltk_manager_base::events::LayoutMigrationReport;
     use ltk_manager_base::events::ReferenceWalkProgress;
     use ltk_manager_base::events::{
+        ChampSelectChampion, LaunchProgress, SessionChanged, SessionEnded, SessionGameRunning,
+        SessionStarted,
+    };
+    use ltk_manager_base::events::{
         DataMoveProgress, ExportProgress, ExtractProgress, FantomeImportProgress,
         GitImportProgress, HashtableSyncProgress, HealthSweepProgress, InstallProgress,
         LayoutMigrationProgress, MigrationProgress, ModRepairProgress, ModStorageProgress,
         OverlayProgress,
-    };
-    use ltk_manager_base::events::{
-        LaunchProgress, SessionChanged, SessionEnded, SessionGameRunning, SessionStarted,
     };
     use ltk_manager_runtime::diagnostics::incident::Incident;
 
@@ -56,6 +57,7 @@ fn builder() -> Builder<Wry> {
         .typ::<SessionChanged>()
         .typ::<SessionGameRunning>()
         .typ::<SessionEnded>()
+        .typ::<ChampSelectChampion>()
         .typ::<LayoutMigrationReport>()
         .typ::<ReferenceWalkProgress>()
         .typ::<LayerFilesChanged>()

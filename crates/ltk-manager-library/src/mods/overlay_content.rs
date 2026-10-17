@@ -90,6 +90,7 @@ impl ModLibrary {
         ProfileSlug,
         Vec<ltk_overlay::EnabledMod>,
         LeagueFontSettings,
+        Vec<crate::mods::types::SkinRemap>,
     )> {
         self.with_index(config, |storage_dir, index| {
             let active_profile_id = index.active_profile_id.clone();
@@ -99,6 +100,7 @@ impl ModLibrary {
                 .find(|p| p.id == active_profile_id)
                 .ok_or_else(|| AppError::Other("Active profile not found".to_string()))?;
             let font_settings = active_profile.font_settings.clone();
+            let skin_remaps = active_profile.skin_remaps.clone();
 
             let now = Utc::now();
             let mut enabled_mods = Vec::new();
@@ -143,7 +145,12 @@ impl ModLibrary {
                 });
             }
 
-            Ok((active_profile.slug.clone(), enabled_mods, font_settings))
+            Ok((
+                active_profile.slug.clone(),
+                enabled_mods,
+                font_settings,
+                skin_remaps,
+            ))
         })
     }
 }

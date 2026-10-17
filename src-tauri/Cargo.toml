@@ -51,6 +51,7 @@ ltk_overlay = { workspace = true }
 ltk_file = { workspace = true }
 ltk_game_data = { workspace = true }
 ltk_hash = { workspace = true }
+ltk_wad = { workspace = true }
 
 serde_yaml_ng = { workspace = true }
 semver = { workspace = true }

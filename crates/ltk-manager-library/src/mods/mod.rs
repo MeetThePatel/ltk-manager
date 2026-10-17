@@ -56,7 +56,7 @@ pub use types::{
     FontSelection, FontValidation, FontValidationIssue, FontValidationSeverity, InstallOutcome,
     InstalledMod, KeptSort, KeptSortField, LeagueFontSettings, LibraryFolder,
     MAX_FONT_SIZE_PERCENT, MIN_FONT_SIZE_PERCENT, ModLicense, ModOrigin, Profile, ReorderOutcome,
-    SortDirection, SystemFont, default_league_font_size_percent,
+    SkinRemap, SortDirection, SystemFont, default_league_font_size_percent,
 };
 
 use crate::overlay::OverlayStorageExt;

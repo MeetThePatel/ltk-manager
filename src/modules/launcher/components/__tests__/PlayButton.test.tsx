@@ -220,8 +220,7 @@ describe("PlayButton", () => {
     expect(invokedCommands()).not.toContain(commandNames.launcher.launchLeague);
   });
 
-  /// Neither half has anything to do: no mods to apply, and no launch to make.
-  it("has nothing to offer with League running and no mods enabled", async () => {
+  it("starts the patcher if League is running and no library mods are enabled", async () => {
     mockBackend({ launchMode: "modern", leagueRunning: true, enabledMods: false });
     render(
       <>
@@ -232,7 +231,12 @@ describe("PlayButton", () => {
     );
 
     await screen.findByTestId("mods-ready");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Start" })).toBeDisabled());
+    const button = screen.getByRole("button", { name: "Start" });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+
+    await waitFor(() => expect(invokedCommands()).toContain(commandNames.patcher.startPatcher));
+    expect(invokedCommands()).not.toContain(commandNames.launcher.launchLeague);
   });
 
   /// A built-in mod is something to patch even with the library all off.

@@ -615,6 +615,7 @@ fn an_injected_map_skins_project_carries_its_declarations() {
         storage.path(),
         &settings(MapSkinMode::Classic, ""),
         &crate::mods::LeagueFontSettings::default(),
+        &[],
         &GameDir::from_path(game.path()),
         &NoTables,
         Vec::new(),

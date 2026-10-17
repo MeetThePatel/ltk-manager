@@ -152,6 +152,13 @@ pub async fn get_league_session(app_handle: AppHandle) -> IpcResult<Option<Sessi
     off_thread(move || Ok(launcher.follow_current_session())).await
 }
 
+/// The champion key hovered or locked in champ select, if any.
+#[tauri::command]
+#[specta::specta]
+pub fn get_champ_select_champion(launcher: State<LauncherState>) -> IpcResult<Option<u32>> {
+    IpcResult::ok(launcher.launcher().champ_select_champion())
+}
+
 /// The install the client's League session runs from, against the one the
 /// manager is set up for.
 ///

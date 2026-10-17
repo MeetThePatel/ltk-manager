@@ -16,7 +16,8 @@ mod layer_changes;
 mod library;
 
 pub use launcher::{
-    LaunchProgress, LaunchStage, SessionChanged, SessionEnded, SessionGameRunning, SessionStarted,
+    ChampSelectChampion, LaunchProgress, LaunchStage, SessionChanged, SessionEnded,
+    SessionGameRunning, SessionStarted,
 };
 pub use layer_changes::{LayerFile, LayerFilesChanged};
 pub use library::{
@@ -564,6 +565,8 @@ declare_events! {
     SessionGameRunning(SessionGameRunning) => "session-game-running",
     /// A live session ended, with the client's own reason when it gave one.
     SessionEnded(SessionEnded) => "session-ended",
+    /// The champion hovered or locked in champ select.
+    ChampSelectChampion(ChampSelectChampion) => "champ-select-champion",
     /// A hashtable sync advanced. Throttled by its emitter.
     HashtableSyncProgress(HashtableSyncProgress) => "hashtable-sync-progress",
     /// A move of the data directory advanced. Throttled by its emitter.

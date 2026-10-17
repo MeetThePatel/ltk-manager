@@ -60,6 +60,7 @@ export { useSetModLayers } from "./useSetModLayers";
 export { useSetModsEnabled } from "./useSetModsEnabled";
 export { useSetModStorage } from "./useSetModStorage";
 export { useSkinhackFlag } from "./useSkinhackFlag";
+export { useRemoveSkinRemap, useSetSkinRemap, useSkinRemaps } from "./useSkinRemaps";
 export { useSortableModDnd } from "./useSortableModDnd";
 export { useSwitchProfile } from "./useSwitchProfile";
 export { useToggleMod } from "./useToggleMod";

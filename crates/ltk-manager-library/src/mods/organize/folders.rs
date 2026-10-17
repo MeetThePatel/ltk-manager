@@ -477,6 +477,7 @@ mod tests {
             created_at: Utc::now(),
             last_used: Utc::now(),
             font_settings: crate::mods::types::LeagueFontSettings::default(),
+            skin_remaps: Vec::new(),
         }
     }
 

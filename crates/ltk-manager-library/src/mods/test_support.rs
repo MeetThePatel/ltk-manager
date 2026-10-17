@@ -195,6 +195,7 @@ pub(crate) fn make_test_profile(
         created_at: Utc::now(),
         last_used: Utc::now(),
         font_settings: crate::mods::types::LeagueFontSettings::default(),
+        skin_remaps: Vec::new(),
     }
 }
 

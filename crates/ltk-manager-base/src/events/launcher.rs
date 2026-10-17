@@ -130,3 +130,13 @@ pub struct SessionEnded {
     /// The client's own termination reason, e.g. `Exit` or `Timeout`.
     pub exit_reason: Option<String>,
 }
+
+/// The champion the local player currently has hovered or locked in champ select.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ChampSelectChampion {
+    /// The numeric champion key (e.g. 103 for Ahri), or `None` when champ select ended
+    /// or no champion is selected.
+    pub champion_key: Option<u32>,
+}

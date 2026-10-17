@@ -3445,6 +3445,7 @@ dependencies = [
  "ltk_mod_core",
  "ltk_mod_project",
  "ltk_overlay",
+ "ltk_wad",
  "notify",
  "notify-debouncer-mini",
  "parking_lot",
@@ -3739,6 +3740,7 @@ dependencies = [
  "slug",
  "specta",
  "tempfile",
+ "toml 0.8.23",
  "tracing",
  "uuid",
  "walkdir",
@@ -9373,6 +9375,20 @@ name = "xkeysym"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
+
+[[package]]
+name = "xtask"
+version = "0.1.0"
+dependencies = [
+ "fs-err",
+ "ltk_meta",
+ "ltk_wad",
+ "rayon",
+ "serde",
+ "serde_json",
+ "toml 0.8.23",
+ "xxhash-rust",
+]
 
 [[package]]
 name = "xxhash-rust"

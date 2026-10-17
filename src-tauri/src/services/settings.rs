@@ -10,18 +10,24 @@ use crate::events::TauriEventSink;
 use crate::mods::ModLibraryState;
 use crate::patcher::PatcherState;
 use crate::settings_backup;
-use crate::state::{persist_settings, LaunchMode, Settings, SettingsState};
+use crate::state::{get_app_data_dir, persist_settings, LaunchMode, Settings, SettingsState};
+use fs_err::{self as fs, File};
 use ltk_manager_base::config::{CharacterInking, Config};
+use ltk_manager_base::error::AppError;
 use ltk_manager_base::events::{BackendEvent, DataMoveProgress, DataMoveStage, EventSink as _};
 use ltk_manager_base::utils::game::GameDir;
 use ltk_manager_library::overlay::{
     forcible_map_skins, inking_maps, map_decorations, outline_values, write_inking_preview,
     ForcibleMapSkin, InkingMap, InkingOutline, InkingPreview, InkingSide, MapDecoration,
 };
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::io::{Read, Seek};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
+use walkdir::WalkDir;
 
 /// Get current settings.
 #[tauri::command]
@@ -437,6 +443,658 @@ pub fn check_setup_required(state: State<SettingsState>) -> IpcResult<bool> {
     IpcResult::ok(state.0.lock().config.league_path.is_none())
 }
 
+const MAX_GAME_CHAMPION_JSON_BYTES: usize = 1024 * 1024;
+const GAME_CHAMPION_CACHE_VERSION: u32 = 4;
+const GAME_CHAMPION_CACHE_FILE: &str = "game-champions.json";
+
+/// Which game variant a champion entry belongs to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum GameChampionVariant {
+    /// The live patch, with the full skin catalog.
+    Live,
+    /// League Classic, with a reduced skin catalog.
+    Classic,
+}
+
+/// Champion data exposed to the frontend skin remap selector.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameChampion {
+    pub champion_id: String,
+    pub champion_key: Option<u32>,
+    pub champion_name: String,
+    pub skins: Vec<GameSkin>,
+    /// `None` when only one entry exists for this champion. `Some` when both
+    /// live and classic entries are present, distinguishing which is which.
+    pub variant: Option<GameChampionVariant>,
+}
+
+/// A skin slot of a champion.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameSkin {
+    pub skin_number: u32,
+    pub skin_name: String,
+    pub chromas: Vec<GameChroma>,
+}
+
+/// A chroma variation of a skin.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GameChroma {
+    pub chroma_id: u32,
+    pub chroma_name: String,
+    pub colors: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct GameChampionCacheSource {
+    path: String,
+    len: u64,
+    modified_ms: u128,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GameChampionCacheFile {
+    version: u32,
+    sources: Vec<GameChampionCacheSource>,
+    champions: Vec<GameChampion>,
+}
+
+/// List champions and Riot skin slots from the local League game-data plugin.
+#[tauri::command]
+#[specta::specta]
+pub fn list_game_champions(
+    app_handle: AppHandle,
+    state: State<SettingsState>,
+) -> IpcResult<Vec<GameChampion>> {
+    list_game_champions_inner(&app_handle, &state).into()
+}
+
+pub(crate) fn list_game_champions_inner(
+    app_handle: &AppHandle,
+    state: &State<SettingsState>,
+) -> AppResult<Vec<GameChampion>> {
+    let config = state.config();
+    let game_dir = GameDir::resolve(&config)?;
+
+    let source = if let Some(champion_dir) = find_game_data_champion_dir(&config, game_dir.path()) {
+        GameChampionSource::JsonFiles(collect_champion_json_files(&champion_dir)?)
+    } else {
+        GameChampionSource::Wads(find_game_data_wad_files(&config, game_dir.path()))
+    };
+    let source_paths = source.paths();
+    let cache_sources = game_champion_cache_sources(&source_paths)?;
+
+    if let Some(champions) = read_game_champion_cache(app_handle, &cache_sources) {
+        return installed_game_champions(champions, &game_dir);
+    }
+
+    let mut champions = match source {
+        GameChampionSource::JsonFiles(paths) => read_game_champions_from_files(&paths)?,
+        GameChampionSource::Wads(paths) => read_game_champions_from_wads(&paths)?,
+    };
+
+    champions = label_champion_variants(champions);
+    champions.sort_by(|a, b| {
+        let a_classic = a.variant == Some(GameChampionVariant::Classic);
+        let b_classic = b.variant == Some(GameChampionVariant::Classic);
+        match (a_classic, b_classic) {
+            (false, true) => std::cmp::Ordering::Less,
+            (true, false) => std::cmp::Ordering::Greater,
+            _ => a.champion_name.cmp(&b.champion_name),
+        }
+    });
+
+    if champions.is_empty() {
+        return Err(AppError::ValidationFailed(
+            "Could not find League champion game data".to_string(),
+        ));
+    }
+
+    write_game_champion_cache(app_handle, cache_sources, &champions);
+
+    installed_game_champions(champions, &game_dir)
+}
+
+fn installed_game_champions(
+    mut champions: Vec<GameChampion>,
+    game_dir: &GameDir,
+) -> AppResult<Vec<GameChampion>> {
+    let installed: HashSet<String> = game_dir
+        .champion_archives()?
+        .into_iter()
+        .map(|(name, _)| ltk_manager_base::utils::game::archive_stem(&name).to_ascii_lowercase())
+        .collect();
+    champions.retain(|champion| installed.contains(&champion.champion_id));
+
+    Ok(champions)
+}
+
+enum GameChampionSource {
+    JsonFiles(Vec<PathBuf>),
+    Wads(Vec<PathBuf>),
+}
+
+impl GameChampionSource {
+    fn paths(&self) -> Vec<PathBuf> {
+        match self {
+            Self::JsonFiles(paths) | Self::Wads(paths) => paths.clone(),
+        }
+    }
+}
+
+fn collect_champion_json_files(champion_dir: &Path) -> AppResult<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(champion_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) == Some("json") {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    Ok(paths)
+}
+
+fn read_game_champions_from_files(paths: &[PathBuf]) -> AppResult<Vec<GameChampion>> {
+    let mut champions = Vec::new();
+    for path in paths {
+        if let Some(champion) = parse_game_champion_file(path) {
+            champions.push(champion);
+        }
+    }
+
+    Ok(champions)
+}
+
+fn game_champion_cache_path(app_handle: &AppHandle) -> Option<PathBuf> {
+    get_app_data_dir(app_handle).map(|dir| dir.join("cache").join(GAME_CHAMPION_CACHE_FILE))
+}
+
+fn game_champion_cache_sources(paths: &[PathBuf]) -> AppResult<Vec<GameChampionCacheSource>> {
+    let mut sources = Vec::with_capacity(paths.len());
+    for path in paths {
+        let metadata = fs::metadata(path)?;
+        let modified_ms = metadata
+            .modified()
+            .ok()
+            .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
+            .map(|duration| duration.as_millis())
+            .unwrap_or_default();
+        sources.push(GameChampionCacheSource {
+            path: path.display().to_string(),
+            len: metadata.len(),
+            modified_ms,
+        });
+    }
+    sources.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(sources)
+}
+
+fn read_game_champion_cache(
+    app_handle: &AppHandle,
+    sources: &[GameChampionCacheSource],
+) -> Option<Vec<GameChampion>> {
+    let path = game_champion_cache_path(app_handle)?;
+    let contents = fs::read_to_string(&path).ok()?;
+    let cache: GameChampionCacheFile = match serde_json::from_str(&contents) {
+        Ok(cache) => cache,
+        Err(e) => {
+            tracing::warn!("Ignoring corrupt game champion cache at {:?}: {}", path, e);
+            return None;
+        }
+    };
+    if cache.version == GAME_CHAMPION_CACHE_VERSION && cache.sources == sources {
+        tracing::info!(
+            "Loaded {} champions from game-data cache",
+            cache.champions.len()
+        );
+        return Some(cache.champions);
+    }
+    None
+}
+
+fn write_game_champion_cache(
+    app_handle: &AppHandle,
+    sources: Vec<GameChampionCacheSource>,
+    champions: &[GameChampion],
+) {
+    let Some(path) = game_champion_cache_path(app_handle) else {
+        return;
+    };
+    let cache = GameChampionCacheFile {
+        version: GAME_CHAMPION_CACHE_VERSION,
+        sources,
+        champions: champions.to_vec(),
+    };
+    let result: Result<(), Box<dyn std::error::Error>> = (|| {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&path, serde_json::to_vec(&cache)?)?;
+        Ok(())
+    })();
+    if let Err(e) = result {
+        tracing::warn!("Failed to write game champion cache at {:?}: {}", path, e);
+    }
+}
+
+fn find_game_data_champion_dir(
+    config: &ltk_manager_base::config::Config,
+    game_dir: &Path,
+) -> Option<PathBuf> {
+    let relative = Path::new("Plugins")
+        .join("rcp-be-lol-game-data")
+        .join("global")
+        .join("default")
+        .join("v1")
+        .join("champions");
+
+    for root in league_root_candidates(config, game_dir) {
+        let direct = root.join(&relative);
+        if direct.is_dir() {
+            return Some(direct);
+        }
+
+        let league_client_app = root
+            .join("LeagueClient.app")
+            .join("Contents")
+            .join("LoL")
+            .join(&relative);
+        if league_client_app.is_dir() {
+            return Some(league_client_app);
+        }
+
+        for entry in WalkDir::new(&root)
+            .max_depth(16)
+            .into_iter()
+            .filter_map(Result::ok)
+        {
+            if !entry.file_type().is_dir() {
+                continue;
+            }
+
+            let path = entry.path();
+            if entry.file_name() == "rcp-be-lol-game-data" {
+                let champion_dir = path
+                    .join("global")
+                    .join("default")
+                    .join("v1")
+                    .join("champions");
+                if champion_dir.is_dir() {
+                    return Some(champion_dir);
+                }
+            }
+
+            if entry.file_name() != "champions" {
+                continue;
+            }
+
+            let normalized = path.to_string_lossy().replace('\\', "/").to_lowercase();
+            if normalized.contains("rcp-be-lol-game-data/global/default/v1/champions") {
+                return Some(path.to_path_buf());
+            }
+        }
+    }
+
+    None
+}
+
+fn find_game_data_wad_files(
+    config: &ltk_manager_base::config::Config,
+    game_dir: &Path,
+) -> Vec<PathBuf> {
+    let mut wad_paths = Vec::new();
+
+    for root in league_root_candidates(config, game_dir) {
+        let before_direct_candidates = wad_paths.len();
+        for plugin_dir in game_data_plugin_dir_candidates(&root) {
+            collect_wads_in_plugin_dir(&plugin_dir, &mut wad_paths);
+        }
+        if wad_paths.len() > before_direct_candidates {
+            continue;
+        }
+
+        for entry in WalkDir::new(&root)
+            .max_depth(16)
+            .into_iter()
+            .filter_map(Result::ok)
+        {
+            if !entry.file_type().is_dir() || entry.file_name() != "rcp-be-lol-game-data" {
+                continue;
+            }
+            collect_wads_in_plugin_dir(entry.path(), &mut wad_paths);
+        }
+    }
+
+    wad_paths.sort();
+    wad_paths.dedup();
+    wad_paths
+}
+
+fn game_data_plugin_dir_candidates(root: &Path) -> Vec<PathBuf> {
+    vec![
+        root.join("Plugins").join("rcp-be-lol-game-data"),
+        root.join("Contents")
+            .join("LoL")
+            .join("Plugins")
+            .join("rcp-be-lol-game-data"),
+        root.join("LeagueClient.app")
+            .join("Contents")
+            .join("LoL")
+            .join("Plugins")
+            .join("rcp-be-lol-game-data"),
+    ]
+}
+
+fn collect_wads_in_plugin_dir(plugin_dir: &Path, wad_paths: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(plugin_dir) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if path.extension().and_then(|ext| ext.to_str()) != Some("wad") {
+            continue;
+        }
+        wad_paths.push(path);
+    }
+}
+
+fn read_game_champions_from_wads(wad_paths: &[PathBuf]) -> AppResult<Vec<GameChampion>> {
+    let mut champions = Vec::new();
+    for path in wad_paths {
+        let file = File::open(path)?;
+        champions.extend(read_game_champions_from_wad_reader(file)?);
+    }
+    Ok(champions)
+}
+
+fn read_game_champions_from_wad_reader<R: Read + Seek>(source: R) -> AppResult<Vec<GameChampion>> {
+    let mut wad = ltk_wad::Wad::mount(source)?;
+    let chunks: Vec<ltk_wad::WadChunk> = wad
+        .chunks()
+        .iter()
+        .copied()
+        .filter(|chunk| {
+            chunk.uncompressed_size > 0
+                && chunk.uncompressed_size <= MAX_GAME_CHAMPION_JSON_BYTES
+                && chunk.compression_type != ltk_wad::WadChunkCompression::Satellite
+        })
+        .collect();
+
+    let mut champions = Vec::new();
+    for chunk in chunks {
+        let Ok(data) = wad.load_chunk_decompressed(&chunk) else {
+            continue;
+        };
+        let data = data.into_vec();
+        if !looks_like_json_object(&data) || !data.windows(7).any(|window| window == b"\"skins\"") {
+            continue;
+        }
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&data) else {
+            continue;
+        };
+        if let Some(champion) = parse_game_champion_value(&value, None) {
+            champions.push(champion);
+        }
+    }
+
+    Ok(champions)
+}
+
+fn looks_like_json_object(data: &[u8]) -> bool {
+    data.iter().find(|byte| !byte.is_ascii_whitespace()) == Some(&b'{')
+}
+
+/// Label duplicate champion entries as live or classic variants.
+///
+/// When more than one entry exists for the same champion, the entry
+/// with the most skins is kept as the regular champion (`variant: None`),
+/// and the others are labeled as `Classic` (`variant: Some(Classic)`), with
+/// their name suffixed with `"(Classic)"`.
+fn label_champion_variants(champions: Vec<GameChampion>) -> Vec<GameChampion> {
+    let mut by_group: HashMap<String, Vec<GameChampion>> = HashMap::new();
+    for champion in champions {
+        let key = champion_group_key(&champion);
+        by_group.entry(key).or_default().push(champion);
+    }
+
+    let mut result = Vec::new();
+    for (_, mut entries) in by_group {
+        if entries.len() == 1 {
+            let mut entry = entries.remove(0);
+            if entry.champion_name.to_lowercase().contains("classic")
+                || entry.champion_id.to_lowercase().contains("classic")
+            {
+                entry.variant = Some(GameChampionVariant::Classic);
+                if !entry.champion_name.ends_with("(Classic)") {
+                    entry.champion_name = format!("{} (Classic)", entry.champion_name.trim());
+                }
+            } else {
+                entry.variant = None;
+            }
+            result.push(entry);
+        } else {
+            // Sort descending by skin count: the entry with the most skins is Live
+            entries.sort_by_key(|b| std::cmp::Reverse(b.skins.len()));
+
+            let mut live = entries.remove(0);
+            live.variant = None;
+            result.push(live);
+
+            for mut entry in entries {
+                entry.variant = Some(GameChampionVariant::Classic);
+                if !entry.champion_name.ends_with("(Classic)") {
+                    entry.champion_name = format!("{} (Classic)", entry.champion_name.trim());
+                }
+                result.push(entry);
+            }
+        }
+    }
+
+    result
+}
+
+fn champion_group_key(champion: &GameChampion) -> String {
+    let raw = champion
+        .champion_name
+        .trim()
+        .strip_suffix("(Classic)")
+        .unwrap_or(&champion.champion_name)
+        .trim()
+        .to_lowercase();
+    if !raw.is_empty() {
+        raw
+    } else {
+        champion.champion_id.trim().to_lowercase()
+    }
+}
+
+fn league_root_candidates(
+    config: &ltk_manager_base::config::Config,
+    game_dir: &Path,
+) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(path) = &config.league_path {
+        roots.push(path.clone());
+        if path.file_name().and_then(|name| name.to_str()) == Some("Game") {
+            if let Some(parent) = path.parent() {
+                roots.push(parent.to_path_buf());
+            }
+        }
+    }
+    if let Some(parent) = game_dir.parent() {
+        roots.push(parent.to_path_buf());
+        if let Some(grandparent) = parent.parent() {
+            roots.push(grandparent.to_path_buf());
+            if let Some(great_grandparent) = grandparent.parent() {
+                roots.push(great_grandparent.to_path_buf());
+            }
+        }
+    }
+
+    let mut seen = HashSet::new();
+    roots
+        .into_iter()
+        .filter(|path| seen.insert(path.clone()))
+        .collect()
+}
+
+fn parse_game_champion_file(path: &Path) -> Option<GameChampion> {
+    let contents = fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&contents).ok()?;
+
+    let fallback_id = path.file_stem()?.to_string_lossy().to_string();
+    parse_game_champion_value(&value, Some(&fallback_id))
+}
+
+fn parse_game_champion_value(
+    value: &serde_json::Value,
+    fallback_id: Option<&str>,
+) -> Option<GameChampion> {
+    if value.get("isVisibleInClient").and_then(|v| v.as_bool()) == Some(false) {
+        return None;
+    }
+    if value
+        .get("id")
+        .and_then(|v| v.as_i64())
+        .is_some_and(|id| id < 0)
+    {
+        return None;
+    }
+
+    let raw_id = value
+        .get("alias")
+        .or_else(|| value.get("key"))
+        .and_then(|v| v.as_str())
+        .or(fallback_id)?;
+    let champion_id = raw_id.trim().to_ascii_lowercase();
+    if champion_id.is_empty() {
+        return None;
+    }
+
+    let champion_key = value
+        .get("id")
+        .and_then(|v| v.as_i64())
+        .filter(|&id| id > 0)
+        .map(|id| id as u32);
+
+    let champion_name = value
+        .get("name")
+        .and_then(|v| v.as_str())
+        .filter(|name| !name.trim().is_empty())
+        .map(|name| name.trim().to_string())
+        .unwrap_or_else(|| title_case_identifier(&champion_id));
+
+    let mut skins: Vec<GameSkin> = value
+        .get("skins")
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(parse_game_skin)
+        .collect();
+    if skins.is_empty() {
+        return None;
+    }
+    skins.sort_by_key(|skin| skin.skin_number);
+
+    Some(GameChampion {
+        champion_id,
+        champion_key,
+        champion_name,
+        skins,
+        variant: None,
+    })
+}
+
+fn parse_game_skin(value: &serde_json::Value) -> Option<GameSkin> {
+    let skin_number = value
+        .get("num")
+        .and_then(|v| v.as_u64())
+        .or_else(|| value.get("id").and_then(|v| v.as_u64()).map(|id| id % 1000))?
+        as u32;
+    let raw_name = value
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Default")
+        .trim();
+    let skin_name = if raw_name.eq_ignore_ascii_case("default") || raw_name.is_empty() {
+        "Default".to_string()
+    } else {
+        raw_name.to_string()
+    };
+    let mut chromas: Vec<GameChroma> = value
+        .get("chromas")
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(parse_game_chroma)
+        .collect();
+    chromas.sort_by_key(|chroma| chroma.chroma_id);
+
+    Some(GameSkin {
+        skin_number,
+        skin_name,
+        chromas,
+    })
+}
+
+fn parse_game_chroma(value: &serde_json::Value) -> Option<GameChroma> {
+    let chroma_id = value.get("id").and_then(|v| v.as_u64())? as u32;
+    let raw_name = value
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Chroma")
+        .trim();
+    let chroma_name = if raw_name.is_empty() {
+        "Chroma".to_string()
+    } else {
+        short_chroma_name(raw_name).to_string()
+    };
+    let colors = value
+        .get("colors")
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|color| color.as_str())
+        .map(str::trim)
+        .filter(|color| !color.is_empty())
+        .map(ToString::to_string)
+        .collect();
+
+    Some(GameChroma {
+        chroma_id,
+        chroma_name,
+        colors,
+    })
+}
+
+fn short_chroma_name(name: &str) -> &str {
+    let trimmed = name.trim();
+    if let Some(prefix_end) = trimmed.rfind(" (") {
+        if trimmed.ends_with(')') && prefix_end + 2 < trimmed.len() - 1 {
+            return &trimmed[prefix_end + 2..trimmed.len() - 1];
+        }
+    }
+    trimmed
+}
+
+fn title_case_identifier(value: &str) -> String {
+    let mut chars = value.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
 /// The settings service's row of `services/table.rs`.
 pub struct Table;
 
@@ -444,3 +1102,6 @@ pub struct Table;
 pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     super::plugin::<Table>().build()
 }
+
+#[cfg(test)]
+mod tests;

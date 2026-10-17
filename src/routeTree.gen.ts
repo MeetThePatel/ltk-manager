@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WorkshopRouteImport } from './routes/workshop'
+import { Route as SkinRemapsRouteImport } from './routes/skin-remaps'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ModsRouteImport } from './routes/mods'
 import { Route as GalleryRouteImport } from './routes/gallery'
@@ -22,6 +23,11 @@ import { Route as ModsFolderFolderIdRouteImport } from './routes/mods_.folder.$f
 const WorkshopRoute = WorkshopRouteImport.update({
   id: '/workshop',
   path: '/workshop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SkinRemapsRoute = SkinRemapsRouteImport.update({
+  id: '/skin-remaps',
+  path: '/skin-remaps',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof GalleryRoute
   '/mods': typeof ModsRoute
   '/settings': typeof SettingsRoute
+  '/skin-remaps': typeof SkinRemapsRoute
   '/workshop': typeof WorkshopRouteWithChildren
   '/workshop/$projectId': typeof WorkshopProjectIdRoute
   '/workshop/': typeof WorkshopIndexRoute
@@ -82,6 +89,7 @@ export interface FileRoutesByTo {
   '/gallery': typeof GalleryRoute
   '/mods': typeof ModsRoute
   '/settings': typeof SettingsRoute
+  '/skin-remaps': typeof SkinRemapsRoute
   '/workshop/$projectId': typeof WorkshopProjectIdRoute
   '/workshop': typeof WorkshopIndexRoute
   '/mods/folder/$folderId': typeof ModsFolderFolderIdRoute
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/gallery': typeof GalleryRoute
   '/mods': typeof ModsRoute
   '/settings': typeof SettingsRoute
+  '/skin-remaps': typeof SkinRemapsRoute
   '/workshop': typeof WorkshopRouteWithChildren
   '/workshop/$projectId': typeof WorkshopProjectIdRoute
   '/workshop/': typeof WorkshopIndexRoute
@@ -106,6 +115,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/mods'
     | '/settings'
+    | '/skin-remaps'
     | '/workshop'
     | '/workshop/$projectId'
     | '/workshop/'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/mods'
     | '/settings'
+    | '/skin-remaps'
     | '/workshop/$projectId'
     | '/workshop'
     | '/mods/folder/$folderId'
@@ -127,6 +138,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/mods'
     | '/settings'
+    | '/skin-remaps'
     | '/workshop'
     | '/workshop/$projectId'
     | '/workshop/'
@@ -139,6 +151,7 @@ export interface RootRouteChildren {
   GalleryRoute: typeof GalleryRoute
   ModsRoute: typeof ModsRoute
   SettingsRoute: typeof SettingsRoute
+  SkinRemapsRoute: typeof SkinRemapsRoute
   WorkshopRoute: typeof WorkshopRouteWithChildren
   ModsFolderFolderIdRoute: typeof ModsFolderFolderIdRoute
 }
@@ -150,6 +163,13 @@ declare module '@tanstack/react-router' {
       path: '/workshop'
       fullPath: '/workshop'
       preLoaderRoute: typeof WorkshopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/skin-remaps': {
+      id: '/skin-remaps'
+      path: '/skin-remaps'
+      fullPath: '/skin-remaps'
+      preLoaderRoute: typeof SkinRemapsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -231,6 +251,7 @@ const rootRouteChildren: RootRouteChildren = {
   GalleryRoute: GalleryRoute,
   ModsRoute: ModsRoute,
   SettingsRoute: SettingsRoute,
+  SkinRemapsRoute: SkinRemapsRoute,
   WorkshopRoute: WorkshopRouteWithChildren,
   ModsFolderFolderIdRoute: ModsFolderFolderIdRoute,
 }

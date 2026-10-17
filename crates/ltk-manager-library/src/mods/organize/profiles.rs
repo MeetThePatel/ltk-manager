@@ -10,7 +10,7 @@ use crate::mods::ModLibrary;
 use crate::mods::index::{get_active_profile, get_profile_by_id, resolve_profile_dirs};
 use crate::mods::types::{
     LeagueFontSettings, MAX_FONT_SIZE_PERCENT, MIN_FONT_SIZE_PERCENT, Profile, ProfileSlug,
-    default_league_font_size_percent,
+    SkinRemap, default_league_font_size_percent,
 };
 
 impl ModLibrary {
@@ -53,6 +53,7 @@ impl ModLibrary {
                 created_at: Utc::now(),
                 last_used: Utc::now(),
                 font_settings: LeagueFontSettings::default(),
+                skin_remaps: Vec::new(),
             };
 
             let (overlay_dir, cache_dir) = resolve_profile_dirs(storage_dir, &profile.slug);
@@ -239,6 +240,126 @@ impl ModLibrary {
             Ok(result)
         })
     }
+
+    /// Read skin remaps for the given profile ID, or active profile if None.
+    pub fn get_skin_remaps(
+        &self,
+        config: &Config,
+        profile_id: Option<String>,
+    ) -> AppResult<Vec<SkinRemap>> {
+        self.with_index(config, |_storage_dir, index| {
+            let profile = match profile_id {
+                Some(id) => get_profile_by_id(index, &id)?,
+                None => get_active_profile(index)?,
+            };
+
+            Ok(profile.skin_remaps.clone())
+        })
+    }
+
+    /// Add or replace a champion skin remap for the given profile ID, or active profile if None.
+    pub fn set_skin_remap(
+        &self,
+        config: &Config,
+        profile_id: Option<String>,
+        remap: SkinRemap,
+    ) -> AppResult<Profile> {
+        let remap = normalize_skin_remap(remap)?;
+
+        self.mutate_index(config, |_storage_dir, index| {
+            let target_id = profile_id.unwrap_or_else(|| index.active_profile_id.clone());
+            let profile = index
+                .profiles
+                .iter_mut()
+                .find(|p| p.id == target_id)
+                .ok_or_else(|| AppError::Other("Profile not found".to_string()))?;
+
+            profile
+                .skin_remaps
+                .retain(|existing| existing.champion_id != remap.champion_id);
+            profile.skin_remaps.push(remap);
+            profile
+                .skin_remaps
+                .sort_by(|a, b| a.champion_name.cmp(&b.champion_name));
+
+            let result = profile.clone();
+            tracing::info!("Updated skin remaps for profile: {}", result.name);
+            Ok(result)
+        })
+    }
+
+    /// Remove a champion skin remap for the given profile ID, or active profile if None.
+    pub fn remove_skin_remap(
+        &self,
+        config: &Config,
+        profile_id: Option<String>,
+        champion_id: String,
+    ) -> AppResult<Profile> {
+        let champion_id = normalize_champion_id(&champion_id)?;
+
+        self.mutate_index(config, |_storage_dir, index| {
+            let target_id = profile_id.unwrap_or_else(|| index.active_profile_id.clone());
+            let profile = index
+                .profiles
+                .iter_mut()
+                .find(|p| p.id == target_id)
+                .ok_or_else(|| AppError::Other("Profile not found".to_string()))?;
+
+            profile
+                .skin_remaps
+                .retain(|remap| remap.champion_id != champion_id);
+
+            let result = profile.clone();
+            tracing::info!(
+                "Removed skin remap for champion {} in profile: {}",
+                champion_id,
+                result.name
+            );
+            Ok(result)
+        })
+    }
+}
+
+/// Normalizes and validates a skin remap before storing in profile.
+pub fn normalize_skin_remap(remap: SkinRemap) -> AppResult<SkinRemap> {
+    if remap.target_skin_number == 0 {
+        return Err(AppError::Other(
+            "Target skin must be a non-default skin slot".to_string(),
+        ));
+    }
+
+    let champion_id = normalize_champion_id(&remap.champion_id)?;
+    let champion_name = remap.champion_name.trim().to_string();
+    if champion_name.is_empty() {
+        return Err(AppError::Other("Champion name cannot be empty".to_string()));
+    }
+
+    let target_skin_name = remap.target_skin_name.and_then(|name| {
+        let name = name.trim().to_string();
+        (!name.is_empty()).then_some(name)
+    });
+    let target_chroma_name = remap.target_chroma_name.and_then(|name| {
+        let name = name.trim().to_string();
+        (!name.is_empty()).then_some(name)
+    });
+
+    Ok(SkinRemap {
+        champion_id,
+        champion_name,
+        target_skin_number: remap.target_skin_number,
+        target_skin_name,
+        target_chroma_id: remap.target_chroma_id,
+        target_chroma_name,
+    })
+}
+
+/// Normalizes a champion ID to lowercase and checks it is non-empty.
+pub fn normalize_champion_id(champion_id: &str) -> AppResult<String> {
+    let champion_id = champion_id.trim().to_ascii_lowercase();
+    if champion_id.is_empty() {
+        return Err(AppError::Other("Champion id cannot be empty".to_string()));
+    }
+    Ok(champion_id)
 }
 
 /// Normalizes and validates font settings before storing in profile.
@@ -261,3 +382,6 @@ pub fn normalize_league_font_settings(
 
     Ok(font_settings)
 }
+
+#[cfg(test)]
+mod tests;

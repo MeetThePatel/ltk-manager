@@ -75,6 +75,25 @@ pub struct Profile {
     /// League font overrides configured for this profile.
     #[serde(default)]
     pub font_settings: LeagueFontSettings,
+    /// Skin remaps configured for this profile.
+    #[serde(default)]
+    pub skin_remaps: Vec<SkinRemap>,
+}
+
+/// A per-profile regular skin slot remap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SkinRemap {
+    pub champion_id: String,
+    pub champion_name: String,
+    pub target_skin_number: u32,
+    #[serde(default)]
+    pub target_skin_name: Option<String>,
+    #[serde(default)]
+    pub target_chroma_id: Option<u32>,
+    #[serde(default)]
+    pub target_chroma_name: Option<String>,
 }
 
 /// Default League font size scale percentage.
@@ -489,6 +508,7 @@ mod tests {
                 created_at: Utc::now(),
                 last_used: Utc::now(),
                 font_settings: LeagueFontSettings::default(),
+                skin_remaps: Vec::new(),
             }],
             active_profile_id: "p1".to_string(),
             folders: vec![LibraryFolder {
@@ -518,6 +538,7 @@ mod tests {
                 created_at: Utc::now(),
                 last_used: Utc::now(),
                 font_settings: LeagueFontSettings::default(),
+                skin_remaps: Vec::new(),
             }],
             active_profile_id: "p1".to_string(),
             folders: vec![LibraryFolder {
@@ -547,6 +568,7 @@ mod tests {
                 created_at: Utc::now(),
                 last_used: Utc::now(),
                 font_settings: LeagueFontSettings::default(),
+                skin_remaps: Vec::new(),
             }],
             active_profile_id: "p1".to_string(),
             folders: vec![LibraryFolder {
@@ -585,6 +607,7 @@ mod tests {
             created_at: Utc::now(),
             last_used: Utc::now(),
             font_settings: LeagueFontSettings::default(),
+            skin_remaps: Vec::new(),
         });
 
         let slug = ProfileSlug::from_name("My Profile").unwrap();

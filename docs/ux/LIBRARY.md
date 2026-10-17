@@ -222,7 +222,9 @@ makes it concrete. The selection is session state and is never written to disk.
 
 A library edit reaches a running patcher without a restart. Switching a mod, reordering, layers,
 a folder's switch, a move into a folder, an install, an update, an uninstall, a mod's storage and a
-profile switch all apply to the next game.
+profile switch all apply to the next game. Skin and chroma remaps use the same overlay rebuild.
+The Skin Remaps dropdowns and reset actions are locked while the game process runs. The League
+client alone does not lock them.
 
 The overlay is rebuilt between games, never under one. A game opens the overlay's files as it
 starts and holds them until it closes.

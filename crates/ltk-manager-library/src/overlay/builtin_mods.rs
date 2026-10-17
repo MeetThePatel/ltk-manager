@@ -11,10 +11,11 @@ mod map_skins;
 mod mod_skins;
 mod overrides;
 mod skin_bin;
+mod skin_remap;
 mod stand_in;
 mod ward_skins;
 
-use crate::mods::LeagueFontSettings;
+use crate::mods::{LeagueFontSettings, SkinRemap};
 use base_skins::BaseSkins;
 use character_inking::CharacterInking;
 pub use character_inking::{
@@ -34,6 +35,7 @@ use map_decorations::MapDecorations;
 use map_skins::MapSkins;
 use overrides::Overrides;
 use serde::{Deserialize, Serialize};
+use skin_remap::SkinRemapMod;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -142,6 +144,7 @@ fn mounted<'s, 'a>(
 fn enabled(
     settings: &BuiltinModSettings,
     font_settings: &LeagueFontSettings,
+    skin_remaps: &[SkinRemap],
 ) -> Vec<Box<dyn BuiltinMod>> {
     let mut enabled: Vec<Box<dyn BuiltinMod>> = Vec::new();
     if settings.default_ward_skins {
@@ -161,6 +164,9 @@ fn enabled(
     }
     if let Some(league_font) = LeagueFontMod::of(font_settings) {
         enabled.push(Box::new(league_font));
+    }
+    if let Some(skin_remap) = SkinRemapMod::of(skin_remaps) {
+        enabled.push(Box::new(skin_remap));
     }
     enabled
 }
@@ -242,7 +248,7 @@ pub fn forcible_map_skins(game_dir: &GameDir) -> AppResult<Vec<ForcibleMapSkin>>
 
 /// How many built-in mods `settings` turns on, each one place above every other mod.
 pub fn count_enabled(settings: &BuiltinModSettings) -> usize {
-    enabled(settings, &LeagueFontSettings::default()).len()
+    enabled(settings, &LeagueFontSettings::default(), &[]).len()
 }
 
 /// Whether a built-in mod's project is generated again when its inputs are unchanged.
@@ -284,6 +290,7 @@ struct Stamp {
     game: String,
     settings: BuiltinModSettings,
     font_settings: LeagueFontSettings,
+    skin_remaps: Vec<SkinRemap>,
     mods: Vec<ModStamp>,
 }
 
@@ -300,6 +307,7 @@ impl Stamp {
         game_dir: &GameDir,
         settings: &BuiltinModSettings,
         font_settings: &LeagueFontSettings,
+        skin_remaps: &[SkinRemap],
         mods: &[EnabledMod],
     ) -> Option<Self> {
         let game = GameBuild::read(game_dir.path())?.to_string();
@@ -318,6 +326,7 @@ impl Stamp {
             game,
             settings: settings.clone(),
             font_settings: font_settings.clone(),
+            skin_remaps: skin_remaps.to_vec(),
             mods,
         })
     }
@@ -367,6 +376,7 @@ pub(crate) fn inject(
     storage_dir: &Path,
     settings: &BuiltinModSettings,
     font_settings: &LeagueFontSettings,
+    skin_remaps: &[SkinRemap],
     game_dir: &GameDir,
     tables: &dyn PathResolver,
     mut mods: Vec<EnabledMod>,
@@ -376,11 +386,18 @@ pub(crate) fn inject(
     called_off: &dyn Fn() -> bool,
 ) -> AppResult<Injected> {
     let root = storage_dir.join(DIR);
-    let enabled = enabled(settings, font_settings);
+    let enabled = enabled(settings, font_settings, skin_remaps);
     remove_all_but(&root, &enabled)?;
 
     let stamp = match regenerate {
-        Regenerate::IfChanged => Stamp::of(app_version, game_dir, settings, font_settings, &mods),
+        Regenerate::IfChanged => Stamp::of(
+            app_version,
+            game_dir,
+            settings,
+            font_settings,
+            skin_remaps,
+            &mods,
+        ),
         Regenerate::Always => None,
     };
     let dirs: Vec<PathBuf> = enabled

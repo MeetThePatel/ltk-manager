@@ -14,6 +14,7 @@ export { useMoveData, usePlanDataMove } from "./useDataMove";
 export { useClearDataArea, useDataUsage } from "./useDataUsage";
 export { useDetectLeagueRunAsAdmin } from "./useDetectLeagueRunAsAdmin";
 export { useForcibleMapSkins } from "./useForcibleMapSkins";
+export { useGameChampions } from "./useGameChampions";
 export { useHashtableCacheStatus } from "./useHashtableCacheStatus";
 export { useHashtableUpdateCheck } from "./useHashtableUpdateCheck";
 export { useMapDecorations } from "./useMapDecorations";

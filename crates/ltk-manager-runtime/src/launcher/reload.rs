@@ -5,10 +5,10 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use fs_err as fs;
 use reqwest::Method;
 use reqwest::blocking::Client;
 
+use super::lockfile::{Lockfile, find_lockfile};
 use super::wait_for_game_exit;
 
 /// How long a killed game gets to release its archives.
@@ -36,13 +36,6 @@ const RECONNECT_ENDPOINTS: [(Method, &str); 3] = [
     (Method::PUT, "/lol-gameflow/v1/reconnect"),
     (Method::POST, "/lol-login/v1/session/reconnect"),
 ];
-
-/// Where the League client listens, as its lockfile names it.
-#[derive(Debug, PartialEq, Eq)]
-struct Lockfile {
-    port: u16,
-    password: String,
-}
 
 /// Kill the League game process and wait for it to exit.
 pub fn kill_game() {
@@ -94,7 +87,7 @@ pub fn kill_game() {
 /// Ask the League client installed at `league_path` to reconnect to its game, retrying while
 /// it processes the game exit. Best-effort, and blocking for up to half a minute.
 pub fn reconnect_client(league_path: &Path) {
-    let Some(lockfile) = read_lockfile(league_path) else {
+    let Some(lockfile) = find_lockfile(league_path) else {
         tracing::debug!("No lockfile found, skipping LCU reconnect");
         return;
     };
@@ -156,50 +149,3 @@ fn reconnect_once(client: &Client, lockfile: &Lockfile) -> bool {
 
     false
 }
-
-/// The lockfile of the client installed at `league_path`.
-///
-/// The format is `process:pid:port:password:protocol`, or `process:port:password:protocol` in
-/// older clients.
-fn read_lockfile(league_path: &Path) -> Option<Lockfile> {
-    let lockfile_path = league_path.join("lockfile");
-
-    let content = match fs::read_to_string(&lockfile_path) {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::debug!("Could not read lockfile at {:?}: {}", lockfile_path, e);
-            return None;
-        }
-    };
-
-    parse_lockfile(&content)
-}
-
-/// The port and password a lockfile's `content` names.
-fn parse_lockfile(content: &str) -> Option<Lockfile> {
-    let parts: Vec<&str> = content.trim().split(':').collect();
-
-    let (port, password) = match parts.len() {
-        4 => (parts[1], parts[2]),
-        5 => (parts[2], parts[3]),
-        n if n > 5 => {
-            tracing::warn!("Lockfile has {} parts, reading it as the 5-part format", n);
-            (parts[2], parts[3])
-        }
-        n => {
-            tracing::warn!("Invalid lockfile format: {} parts", n);
-            return None;
-        }
-    };
-
-    let port = port.parse::<u16>().ok()?;
-    tracing::debug!("Parsed lockfile ({} parts): port={}", parts.len(), port);
-
-    Some(Lockfile {
-        port,
-        password: password.to_owned(),
-    })
-}
-
-#[cfg(test)]
-mod tests;

@@ -24,7 +24,7 @@ import { type GuardedLaunch, ModHealthLaunchGuard } from "@/modules/library";
 import { useInstalledMods } from "@/modules/library/api";
 import { usePatcherStatus, useStopPatcher } from "@/modules/patcher";
 import { useHddWarning } from "@/modules/settings";
-import { hasBuiltinMods, useSettings } from "@/modules/settings";
+import { useSettings } from "@/modules/settings/api";
 import { usePatcherSessionStore, usePendingRebuildStore, usePlaySessionStore } from "@/stores";
 import { twMerge } from "@/utils";
 
@@ -58,16 +58,9 @@ function playLabel(
   return m.library_play_action();
 }
 
-function primaryTooltip(
-  patcherOnly: boolean,
-  leagueRunning: boolean,
-  hasModsToApply: boolean,
-): string {
-  if (leagueRunning && !hasModsToApply) return m.library_play_league_running_no_mods_hint();
+function primaryTooltip(patcherOnly: boolean, leagueRunning: boolean): string {
   if (leagueRunning) return m.library_play_league_running_hint();
-  if (patcherOnly && !hasModsToApply) return m.library_patcher_no_mods_hint();
   if (patcherOnly) return m.library_patcher_start_hint();
-  if (!hasModsToApply) return m.library_play_no_mods_hint();
   return m.library_play_hint();
 }
 
@@ -237,7 +230,7 @@ interface LaunchControlsProps {
 
 function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
   const { data: platform } = usePlatformSupport();
-  const { data: mods = [], isLoading } = useInstalledMods();
+  const { isLoading } = useInstalledMods();
   const { data: status } = usePatcherStatus();
   const { data: availability } = useLaunchAvailability();
   const { data: settings } = useSettings();
@@ -254,7 +247,6 @@ function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
 
   const isRunning = status?.running ?? false;
   const isBuilding = status?.phase === "building";
-  const hasModsToApply = mods.some((m) => m.enabled) || hasBuiltinMods(settings);
   const canLaunch = availability?.canLaunch ?? false;
   const leagueRunning = availability?.leagueRunning ?? false;
 
@@ -262,10 +254,6 @@ function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
     await maybeShowHddWarning();
     await startPatcher({});
   }
-
-  // With nothing enabled there is no overlay worth building, so Play collapses
-  // to a plain launch rather than spending a build on an empty mod list.
-  const handlePlay = hasModsToApply ? play : launchOnly;
 
   // Settings still loading reads as classic: it is the default, and it is the
   // safer guess - a button that turns out not to launch beats one that launches
@@ -277,7 +265,7 @@ function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
   // cannot do. The menu stays, though - the launcher was still asked for.
   const patcherOnly = classic || leagueRunning;
 
-  const primaryAction = patcherOnly ? handleStartPatcherOnly : handlePlay;
+  const primaryAction = patcherOnly ? handleStartPatcherOnly : play;
 
   if (isRunning && !isBusy) {
     const stopButton = (
@@ -352,7 +340,7 @@ function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
     <Tooltip
       content={
         <>
-          {primaryTooltip(patcherOnly, leagueRunning, hasModsToApply)}{" "}
+          {primaryTooltip(patcherOnly, leagueRunning)}{" "}
           {patcherOnly && <Kbd shortcut={shortcutOf("library.patcher")} />}
         </>
       }
@@ -362,7 +350,7 @@ function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
         size="lg"
         onClick={() => ask(primaryAction)}
         loading={isBusy || isBuilding}
-        disabled={busy || (patcherOnly && !hasModsToApply)}
+        disabled={busy}
         left={<PrimaryIcon patcherOnly={patcherOnly} />}
         className={twMerge("grow gap-3 font-bold tracking-wide uppercase", blockSize)}
       >
@@ -395,7 +383,7 @@ function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
             <LaunchMenuItem
               label={m.library_play_action()}
               leagueRunning={leagueRunning}
-              onClick={() => ask(handlePlay)}
+              onClick={() => ask(play)}
               disabled={!canLaunch}
             />
           )}
@@ -403,7 +391,6 @@ function LaunchControls({ ask, disabled, block }: LaunchControlsProps) {
             <Menu.Item
               icon={<PatcherIcon className="size-4" />}
               onClick={() => ask(handleStartPatcherOnly)}
-              disabled={!hasModsToApply}
               shortcut={shortcutOf("library.patcher")}
             >
               {m.library_patcher_only_action()}

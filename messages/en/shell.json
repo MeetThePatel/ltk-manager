@@ -21,6 +21,7 @@
   "shell_notifications_empty": "No notifications yet",
   "shell_notifications_label": "Notifications",
   "shell_settings_label": "Settings",
+  "shell_skin_remaps_label": "Skin Remaps",
   "shell_update_action": "Update",
   "shell_update_available_label": "Update available - v{version}",
   "shell_update_to_action": "Update to v{version}",

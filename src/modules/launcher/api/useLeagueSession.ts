@@ -2,11 +2,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { useToast } from "@/components";
-import type { SessionChanged, SessionEnded, SessionGameRunning, SessionStarted } from "@/lib/tauri";
+import {
+  api,
+  type ChampSelectChampion,
+  type SessionChanged,
+  type SessionEnded,
+  type SessionGameRunning,
+  type SessionStarted,
+} from "@/lib/tauri";
 import { useTauriEvent } from "@/lib/useTauriEvent";
 import { usePatcherStatus, useStopPatcher } from "@/modules/patcher";
 import { useSettings } from "@/modules/settings";
-import { usePlaySessionStore } from "@/stores";
+import { useChampSelectStore, usePlaySessionStore } from "@/stores";
 
 import { launcherKeys } from "./keys";
 import { launcherQueries } from "./queries";
@@ -52,6 +59,7 @@ export function useLeagueSession() {
   const sessionChanged = usePlaySessionStore((s) => s.sessionChanged);
   const sessionGameRunning = usePlaySessionStore((s) => s.sessionGameRunning);
   const sessionEnded = usePlaySessionStore((s) => s.sessionEnded);
+  const setChampSelectChampionKey = useChampSelectStore((s) => s.setChampionKey);
 
   const { data: settings } = useSettings();
   const { data: patcherStatus } = usePatcherStatus();
@@ -66,6 +74,14 @@ export function useLeagueSession() {
     if (usePlaySessionStore.getState().session !== null) return;
     sessionStarted(current);
   }, [current, sessionStarted]);
+
+  useEffect(() => {
+    void api.getChampSelectChampion().then((result) => {
+      if (result.ok && result.value !== undefined) {
+        setChampSelectChampionKey(result.value);
+      }
+    });
+  }, [setChampSelectChampionKey]);
 
   // Whether League is up is half of what availability answers, and a session
   // beginning or ending is the exact moment it changes.
@@ -84,8 +100,13 @@ export function useLeagueSession() {
     void refreshAvailability();
   });
 
+  useTauriEvent<ChampSelectChampion>("champ-select-champion", (payload) => {
+    setChampSelectChampionKey(payload.championKey);
+  });
+
   useTauriEvent<SessionEnded>("session-ended", (payload) => {
     sessionEnded();
+    setChampSelectChampionKey(null);
     void refreshAvailability();
 
     if (worthReporting(payload)) {

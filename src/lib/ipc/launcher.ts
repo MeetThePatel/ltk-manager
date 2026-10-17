@@ -42,6 +42,8 @@ export const commands = {
 	 *  exactly the case after the manager is restarted mid-game.
 	 */
 	getLeagueSession: () => __TAURI_INVOKE<({ ok: true; value: SessionStarted | null }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:launcher|get_league_session"),
+	/**  The champion key hovered or locked in champ select, if any. */
+	getChampSelectChampion: () => __TAURI_INVOKE<({ ok: true; value: number | null }) & { error?: never } | ({ ok: false; error: IpcError }) & { value?: never }>("plugin:launcher|get_champ_select_champion"),
 	/**
 	 *  The install the client's League session runs from, against the one the
 	 *  manager is set up for.
@@ -63,4 +65,4 @@ export const commands = {
 };
 
 /* Constants */
-export const commandNames = {"cancelLaunch":"plugin:launcher|cancel_launch","checkInstallMismatch":"plugin:launcher|check_install_mismatch","getGameRunning":"plugin:launcher|get_game_running","getLaunchAvailability":"plugin:launcher|get_launch_availability","getLeagueSession":"plugin:launcher|get_league_session","launchLeague":"plugin:launcher|launch_league","stopLeague":"plugin:launcher|stop_league","switchLeagueInstall":"plugin:launcher|switch_league_install"} as const;
+export const commandNames = {"cancelLaunch":"plugin:launcher|cancel_launch","checkInstallMismatch":"plugin:launcher|check_install_mismatch","getChampSelectChampion":"plugin:launcher|get_champ_select_champion","getGameRunning":"plugin:launcher|get_game_running","getLaunchAvailability":"plugin:launcher|get_launch_availability","getLeagueSession":"plugin:launcher|get_league_session","launchLeague":"plugin:launcher|launch_league","stopLeague":"plugin:launcher|stop_league","switchLeagueInstall":"plugin:launcher|switch_league_install"} as const;

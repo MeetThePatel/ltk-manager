@@ -110,6 +110,13 @@ fn session_event_names_are_stable() {
         .name(),
         "session-ended"
     );
+    assert_eq!(
+        BackendEvent::ChampSelectChampion(ChampSelectChampion {
+            champion_key: Some(103),
+        })
+        .name(),
+        "champ-select-champion"
+    );
 }
 
 /// Payload field names cross the IPC boundary, so the camelCase rename must

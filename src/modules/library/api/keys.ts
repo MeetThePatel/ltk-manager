@@ -10,6 +10,8 @@ export const libraryKeys = {
     [...libraryKeys.mods(), "thumbnails", modIds.join(",")] as const,
   profiles: () => [...libraryKeys.all, "profiles"] as const,
   activeProfile: () => [...libraryKeys.profiles(), "active"] as const,
+  skinRemaps: (profileId?: string | null) =>
+    [...libraryKeys.all, "skinRemaps", profileId ?? "active"] as const,
   leagueFontSettings: (profileId?: string | null) =>
     [...libraryKeys.all, "leagueFontSettings", profileId ?? "active"] as const,
   systemFonts: () => [...libraryKeys.all, "systemFonts"] as const,

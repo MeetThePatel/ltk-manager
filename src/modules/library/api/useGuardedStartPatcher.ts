@@ -5,8 +5,6 @@ import { m } from "@/i18n";
 import { api, type PatcherConfig } from "@/lib/tauri";
 import { useFixLeagueElevated } from "@/modules/diagnostics/api";
 import { useStartPatcher } from "@/modules/patcher/api";
-import { useSettings } from "@/modules/settings/api";
-import { hasBuiltinMods } from "@/modules/settings/builtinMods";
 import { isAppError } from "@/utils/errors";
 
 import { checkModForSkinhack } from "../utils/skinhackCheck";
@@ -26,7 +24,6 @@ function isLeagueElevatedError(error: unknown): boolean {
 export function useGuardedStartPatcher() {
   const startPatcher = useStartPatcher();
   const { data: mods = [] } = useInstalledMods();
-  const { data: settings } = useSettings();
   const toast = useToast();
   const fixLeagueElevated = useFixLeagueElevated();
 
@@ -42,11 +39,6 @@ export function useGuardedStartPatcher() {
           m.patcher_skinhack_excluded_title(),
           m.patcher_skinhack_excluded_description({ name: mod.displayName }),
         );
-      }
-
-      // Nothing safe left to apply once every enabled mod was a flagged skinhack.
-      if (flaggedMods.length >= enabledMods.length && !hasBuiltinMods(settings)) {
-        return;
       }
 
       try {
@@ -71,7 +63,7 @@ export function useGuardedStartPatcher() {
         toast.failure(m.patcher_start_failed_title(), error);
       }
     },
-    [fixLeagueElevated, mods, settings, startPatcher, toast],
+    [fixLeagueElevated, mods, startPatcher, toast],
   );
 
   return { start };

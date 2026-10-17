@@ -1061,6 +1061,15 @@ export type ChainProperties = {
 	rodShear: ScaledCurve,
 };
 
+/**  The champion the local player currently has hovered or locked in champ select. */
+export type ChampSelectChampion = {
+	/**
+	 *  The numeric champion key (e.g. 103 for Ahri), or `None` when champ select ended
+	 *  or no champion is selected.
+	 */
+	championKey: number | null,
+};
+
 /**  One champion the install ships. */
 export type Champion = {
 	/**  The folder its paths name it by, such as `MonkeyKing`. */
@@ -3330,6 +3339,33 @@ export type GameAttachedPayload = {
 	pid: number | null,
 };
 
+/**  Champion data exposed to the frontend skin remap selector. */
+export type GameChampion = {
+	championId: string,
+	championKey: number | null,
+	championName: string,
+	skins: GameSkin[],
+	/**
+	 *  `None` when only one entry exists for this champion. `Some` when both
+	 *  live and classic entries are present, distinguishing which is which.
+	 */
+	variant: GameChampionVariant | null,
+};
+
+/**  Which game variant a champion entry belongs to. */
+export type GameChampionVariant = 
+/**  The live patch, with the full skin catalog. */
+"live" | 
+/**  League Classic, with a reduced skin catalog. */
+"classic";
+
+/**  A chroma variation of a skin. */
+export type GameChroma = {
+	chromaId: number,
+	chromaName: string,
+	colors: string[],
+};
+
 /**  One subdirectory, folded through any chain of single-child directories. */
 export type GameDirEntry = {
 	/**  What [`GameIndex::read_dir`] takes to open this row, forward slashes. */
@@ -3472,6 +3508,13 @@ export type GameSearchHit = {
 	score: number | null,
 	nameRanges: ([number, number])[],
 	pathRanges: ([number, number])[],
+};
+
+/**  A skin slot of a champion. */
+export type GameSkin = {
+	skinNumber: number,
+	skinName: string,
+	chromas: GameChroma[],
 };
 
 /**  A game version that a release may target. */
@@ -7826,6 +7869,8 @@ export type Profile = {
 	lastUsed: string,
 	/**  League font overrides configured for this profile. */
 	fontSettings?: LeagueFontSettings,
+	/**  Skin remaps configured for this profile. */
+	skinRemaps?: SkinRemap[],
 };
 
 /**  Slugified profile name used as the filesystem directory name. */
@@ -9660,6 +9705,16 @@ export type SkinOutline = {
 	 *  outline is not drawn.
 	 */
 	material: OutlineMaterial | null,
+};
+
+/**  A per-profile regular skin slot remap. */
+export type SkinRemap = {
+	championId: string,
+	championName: string,
+	targetSkinNumber: number,
+	targetSkinName?: string | null,
+	targetChromaId?: number | null,
+	targetChromaName?: string | null,
 };
 
 /**  The `LIT_UBER` permutation that the maps of a skin select. */

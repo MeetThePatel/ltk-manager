@@ -22,6 +22,7 @@
       "./messages/{locale}/workshop.json",
       "./messages/{locale}/shell.json",
       "./messages/{locale}/settings.json",
+      "./messages/{locale}/skin-remaps.json",
       "./messages/{locale}/common.json"
     ]
   }

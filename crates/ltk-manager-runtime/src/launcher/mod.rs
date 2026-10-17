@@ -12,7 +12,9 @@
 //! the command that started them, so one lives in app state rather than being
 //! rebuilt per call.
 
+mod champ_select;
 pub mod install;
+mod lockfile;
 mod reload;
 mod types;
 
@@ -32,7 +34,9 @@ use ltk_manager_base::events::{
     BackendEvent, EventSink, SessionChanged, SessionEnded, SessionGameRunning, SessionStarted,
 };
 
+pub use champ_select::ChampSelectWatcher;
 pub use install::{InstallMismatch, InstalledPatchline, detect_install_mismatch, same_install};
+pub use lockfile::{Lockfile, find_lockfile, parse_lockfile};
 pub use reload::{kill_game, reconnect_client};
 pub use ritoclient::StopFlag;
 pub use types::{LaunchOutcome, LaunchRoute, LaunchTarget, LauncherError};
@@ -136,6 +140,7 @@ impl From<ritoclient::Availability> for LaunchAvailability {
 pub struct LeagueLauncher {
     events: Arc<dyn EventSink>,
     inner: Mutex<Inner>,
+    champ_select: ChampSelectWatcher,
 }
 
 /// Debug without the sink, which is an adapter over a window handle often
@@ -214,6 +219,8 @@ impl LeagueLauncher {
     pub fn new(config: &Config, events: Arc<dyn EventSink>) -> Result<Self, LauncherError> {
         let built_for = BuiltFor::new(config);
         let launcher = built_for.launcher(Arc::clone(&events))?;
+        let champ_select =
+            ChampSelectWatcher::start(config.league_path.clone(), Arc::clone(&events));
 
         Ok(Self {
             events,
@@ -224,6 +231,7 @@ impl LeagueLauncher {
                 session: None,
                 hide: None,
             }),
+            champ_select,
         })
     }
 
@@ -239,6 +247,9 @@ impl LeagueLauncher {
     /// See `BuiltFor::launcher`. The old launcher is kept when a rebuild
     /// fails, so the app is never left without one.
     pub fn reconfigure(&self, config: &Config) -> Result<(), LauncherError> {
+        self.champ_select
+            .update_league_path(config.league_path.clone());
+
         let mut inner = self.lock();
 
         if inner.built_for.league_path != config.league_path {
@@ -367,9 +378,16 @@ impl LeagueLauncher {
     /// them rather than leaving threads talking to a client nobody is listening
     /// to.
     pub fn shutdown(&self) {
+        self.champ_select.stop();
+
         let mut inner = self.lock();
         inner.stop_session();
         inner.stop_hide();
+    }
+
+    /// The champion key hovered or locked in champ select, if any.
+    pub fn champ_select_champion(&self) -> Option<u32> {
+        self.champ_select.current_champion_key()
     }
 
     /// Start the watchers a delivered launch earns.

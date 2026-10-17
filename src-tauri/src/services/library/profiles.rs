@@ -4,7 +4,7 @@ use crate::patcher::PatcherState;
 use crate::services::shared::Library;
 use crate::state::SettingsState;
 use ltk_manager_library::mods::{
-    FontSelection, FontValidation, LeagueFontSettings, Profile, SystemFont,
+    FontSelection, FontValidation, LeagueFontSettings, Profile, SkinRemap, SystemFont,
 };
 use tauri::State;
 
@@ -89,6 +89,36 @@ pub fn set_league_font_settings(
     library.with_refresh(|library, config| {
         library.set_league_font_settings(config, profile_id, font_settings)
     })
+}
+
+/// Read skin remaps for the given profile ID, or active profile if None.
+#[tauri::command]
+#[specta::specta]
+pub fn get_skin_remaps(profile_id: Option<String>, library: Library) -> IpcResult<Vec<SkinRemap>> {
+    library.with(|library, config| library.get_skin_remaps(config, profile_id))
+}
+
+/// Set a champion skin remap for the given profile ID, or active profile if None.
+#[tauri::command]
+#[specta::specta]
+pub fn set_skin_remap(
+    remap: SkinRemap,
+    profile_id: Option<String>,
+    library: Library,
+) -> IpcResult<Profile> {
+    library.with_refresh(|library, config| library.set_skin_remap(config, profile_id, remap))
+}
+
+/// Remove a champion skin remap for the given profile ID, or active profile if None.
+#[tauri::command]
+#[specta::specta]
+pub fn remove_skin_remap(
+    champion_id: String,
+    profile_id: Option<String>,
+    library: Library,
+) -> IpcResult<Profile> {
+    library
+        .with_refresh(|library, config| library.remove_skin_remap(config, profile_id, champion_id))
 }
 
 /// List all system fonts with validation information.

@@ -17,6 +17,7 @@ import {
   CollectionIcon,
   IconButton,
   LootIcon,
+  MaskIcon,
   MinionIcon,
   PoroIcon,
   ScuttleIcon,
@@ -43,6 +44,7 @@ const navItems = [
   { to: "/", label: m.home_nav_label(), icon: HouseIcon, exact: true },
   { to: "/mods", label: m.library_nav_label(), icon: CollectionIcon, exact: false },
   { to: "/workshop", label: m.workshop_nav_label(), icon: LootIcon, exact: false },
+  { to: "/skin-remaps", label: m.shell_skin_remaps_label(), icon: MaskIcon, exact: false },
 ] as const;
 
 /* The height of the field a page draws in the middle, so the row reads as one line of controls. */

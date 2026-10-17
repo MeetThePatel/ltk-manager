@@ -127,6 +127,9 @@ services! {
         rename_mod_profile,
         get_league_font_settings,
         set_league_font_settings,
+        get_skin_remaps,
+        set_skin_remap,
+        remove_skin_remap,
         list_system_fonts,
         validate_league_font,
         // Health
@@ -248,6 +251,7 @@ services! {
         move_data,
         data_usage,
         clear_data_area,
+        list_game_champions,
     }
     patcher("patcher") {
         start_patcher,
@@ -264,6 +268,7 @@ services! {
         get_launch_availability,
         get_game_running,
         get_league_session,
+        get_champ_select_champion,
         check_install_mismatch,
         switch_league_install,
     }

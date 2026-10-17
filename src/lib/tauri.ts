@@ -20,6 +20,7 @@ import type {
   SearchPreference,
   ShownMeshes,
   SkinnedShading,
+  SkinRemap,
   UiShader,
   WadSource,
   WorkshopFileKind,
@@ -148,6 +149,7 @@ export const api = {
   clearDataArea: settings.clearDataArea,
   exportSettings: settings.exportSettings,
   readSettingsBackup: settings.readSettingsBackup,
+  listGameChampions: settings.listGameChampions,
 
   // Mods
   getInstalledMods: library.getInstalledMods,
@@ -217,6 +219,7 @@ export const api = {
   // Also starts following the session it reports, so a game already in progress
   // when the app opened still reaches the session events.
   getLeagueSession: launcher.getLeagueSession,
+  getChampSelectChampion: launcher.getChampSelectChampion,
 
   // Hotkeys
   pauseHotkeys: hotkeys.pauseHotkeys,
@@ -234,6 +237,11 @@ export const api = {
     library.getLeagueFontSettings(profileId ?? null),
   setLeagueFontSettings: (fontSettings: LeagueFontSettings, profileId?: string | null) =>
     library.setLeagueFontSettings(fontSettings, profileId ?? null),
+  getSkinRemaps: (profileId?: string | null) => library.getSkinRemaps(profileId ?? null),
+  setSkinRemap: (remap: SkinRemap, profileId?: string | null) =>
+    library.setSkinRemap(remap, profileId ?? null),
+  removeSkinRemap: (championId: string, profileId?: string | null) =>
+    library.removeSkinRemap(championId, profileId ?? null),
   listSystemFonts: library.listSystemFonts,
   validateLeagueFont: library.validateLeagueFont,
 
